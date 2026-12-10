@@ -8,6 +8,29 @@
 #   TUNNEL_PORT - Tunnel port (default: 1999, set by tunnel-setup)
 
 source ~/Scripts/lib/ai-agent
+source ~/Scripts/lib/ssh
+
+if is_native_rex_pane; then
+  cat >&2 <<'EOF'
+tunnel-exec needs reverse SSH; Rex does not provide a client shell.
+
+Open a URL or file from this pane: rex open URL_OR_FILE (if available).
+On older Rex, enable Remote Control in the client app and run:
+  rex client ls -s "$REX_BLOCK"
+  rex -C CLIENT do client.url.open url='https://example.com'
+  rex -C CLIENT do client.url.open url='file:///absolute/path/to/file'
+
+To copy without opening, run on the client:
+  rex cp HOST:/absolute/path/to/file ~/Downloads/
+
+If the client machine also runs a reachable Rex server, run a shell command there:
+  rex -S CLIENT_HOST ls
+  rex -S CLIENT_HOST run -s SESSION --wait -- COMMAND ARG...
+A connected Rex app alone cannot run shell commands. In that case, connect
+from the client with et-with-tunnel HOST and retry tunnel-exec in that session.
+EOF
+  exit 1
+fi
 
 user=${TUNNEL_USER-$USER}
 host=${TUNNEL_HOST-"localhost"}

@@ -27,6 +27,9 @@ let
 in
 {
   beeperEnabled = config.custom.agentSkills.beeper.enable;
+  webSearchProviderId = config.custom.aiAgents.webSearchProvider;
+  piClassifier = config.custom.aiAgents.pi.classifier;
+  piModelProfiles = config.custom.aiAgents.pi.profiles;
   isDarwin = pkgs.stdenv.isDarwin;
   isLinux = pkgs.stdenv.isLinux;
   isAarch64Linux = pkgs.stdenv.isLinux && pkgs.stdenv.hostPlatform.isAarch64;

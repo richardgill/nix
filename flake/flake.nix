@@ -5,6 +5,8 @@
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
     nixpkgs-firefox-151-stable.url = "github:nixos/nixpkgs/e820eb4a444b46a19b2e03e8dfd2359439ff30fe";
+    nixpkgs-handy.url = "github:NixOS/nixpkgs/2786a2a72088ecf32aea5b3ec52099e6a7cff78f";
+    nixpkgs-terminal-notifier-3.url = "github:nixos/nixpkgs/0239e8531fa85b5e6c75eb4bac462c20a9aae230";
 
     gh-stack = {
       url = "github:github/gh-stack";
@@ -103,12 +105,6 @@
 
     lanzaboote = {
       url = "github:nix-community/lanzaboote/v0.4.3";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # https://github.com/peteonrails/voxtype/pull/25
-    voxtype = {
-      url = "github:peteonrails/voxtype/v1.1.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

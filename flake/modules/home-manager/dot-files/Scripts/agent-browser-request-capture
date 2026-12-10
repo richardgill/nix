@@ -36,7 +36,7 @@ attach() {
   chmod 700 "$run_dir"
   script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
-  bun "$script_dir/lib/agent-browser-request-capture.ts" record "$run_dir" "$cdp_url" \
+  node "$script_dir/lib/agent-browser-request-capture.ts" record "$run_dir" "$cdp_url" \
     > "$run_dir/recorder.log" 2>&1 &
 
   local pid=$!

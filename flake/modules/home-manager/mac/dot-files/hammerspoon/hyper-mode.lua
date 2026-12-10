@@ -41,7 +41,7 @@ end
 
 local function handleEvent(event)
 	local tag = event:getProperty(properties.eventSourceUserData)
-	if tag == eventTag or tag == eventTags.homeEnd then
+	if tag == eventTag or tag == eventTags.homeEnd or tag == eventTags.rexPrefix then
 		return false
 	end
 

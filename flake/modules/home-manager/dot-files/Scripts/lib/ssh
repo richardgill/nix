@@ -55,3 +55,7 @@ is_ssh_session() {
 
   is_ssh_connection_value "$ssh_connection"
 }
+
+is_native_rex_pane() {
+  [[ -n "${REX_BLOCK:-}" && -z "${TMUX:-}" ]]
+}

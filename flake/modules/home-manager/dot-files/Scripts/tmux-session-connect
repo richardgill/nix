@@ -3,8 +3,8 @@
 # Connects to an existing tmux session or creates/switches to one for a directory.
 # Accepted forms: tmux-session-connect tmux <session>, tmux-session-connect dir <path>, tmux-session-connect recent <session> <path>
 
-source "$(dirname "$0")/tmux-setup-windows"
-source "$(dirname "$0")/lib/tmux-state"
+source "$(dirname "$0")/lib/tmux-session"
+source "$(dirname "$0")/lib/tmux-state-paths"
 
 unquarantine() {
   local session="$1"
@@ -35,13 +35,13 @@ connect_dir() {
 
   zoxide add "$expanded_path"
   local session_name
-  session_name=$(session_name_for_path "$expanded_path")
+  session_name=$(workspace_name "$expanded_path")
   if tmux has-session -t "$session_name" 2>/dev/null; then
     connect_session "$session_name"
     return
   fi
 
-  create_session_for_path "$expanded_path" >/dev/null
+  create_tmux_session "$expanded_path" >/dev/null
 }
 
 connect_recent_session() {

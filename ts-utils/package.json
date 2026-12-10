@@ -1,8 +1,9 @@
 {
   "name": "nix-private-templates",
+  "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun run prepare-template-bundle.ts --outfile ../flake/template-builder/build-templates.bundle.js",
+    "build": "vp pack",
     "typecheck": "tsc --noEmit --project tsconfig.json"
   },
   "dependencies": {
@@ -10,7 +11,12 @@
     "zod": "^4.2.1"
   },
   "devDependencies": {
-    "@types/bun": "latest",
-    "typescript": "latest"
-  }
+    "@types/node": "^24.0.0",
+    "typescript": "^6.0.3",
+    "vite-plus": "^0.1.18"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "packageManager": "pnpm@10.24.0"
 }

@@ -110,7 +110,6 @@ tooltip {
 #custom-cycle_wall,
 #backlight,
 #custom-screenrecord,
-#custom-voxtype,
 #custom-memory-free,
 #clock {
     background: transparent;
@@ -179,8 +178,7 @@ tooltip {
     color: @cyan;
 }
 
-#custom-screenrecord.recording,
-#custom-voxtype.recording {
+#custom-screenrecord.recording {
     color: @red;
 }
 

@@ -17,6 +17,10 @@ source ~/Scripts/lib/ssh
 
 remote_hostname=${REMOTE_HOSTNAME-`hostname`}
 
+if is_native_rex_pane; then
+  exec rex open "$@"
+fi
+
 if ! is_ssh_session; then
   # xdg-open may stay attached to Firefox, but opening a URL should not block the shell.
   setsid --fork xdg-open "$1" >/dev/null 2>&1

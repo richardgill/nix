@@ -7,7 +7,10 @@
   ...
 }:
 {
-  imports = [ inputs.determinate.nixosModules.default ];
+  imports = [
+    inputs.determinate.nixosModules.default
+    ./rex.nix
+  ];
 
   users.users.${vars.userName} = {
     isNormalUser = true;

@@ -14,7 +14,8 @@ in
     inputs.nix-homebrew.darwinModules.nix-homebrew
   ];
 
-  environment.systemPackages = sharedPackages.packages;
+  # terminal-notifier: clickable notifications sent from Linux boxes by ~/Scripts/client-notify
+  environment.systemPackages = sharedPackages.packages ++ [ pkgs.terminal-notifier ];
 
   nix-homebrew = {
     enable = true;
@@ -54,7 +55,7 @@ in
       "ghostty"
       "google-chrome"
       "hammerspoon"
-      "karabiner-elements"
+      "handy"
       "lunar"
       "screen-studio"
       "slack"

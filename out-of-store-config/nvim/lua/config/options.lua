@@ -80,6 +80,9 @@ vim.opt.splitbelow = true
 vim.opt.list = true
 vim.opt.listchars = { tab = '» ', trail = '·', nbsp = '␣' }
 
+-- Hide the tilde markers below the end of the buffer.
+vim.opt.fillchars:append { eob = ' ' }
+
 -- The session things to persist (used in autosession plugin)
 vim.o.sessionoptions = 'blank,buffers,curdir,folds,help,tabpages,winsize,winpos,terminal,localoptions'
 

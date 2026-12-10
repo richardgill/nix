@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+
+if [ -z "${TMUX:-}" ]; then
+  echo "Error: worktree-open requires running inside a tmux session or Rex block" >&2
+  exit 1
+fi
+
+script_dir=$(dirname -- "$0")
+source "$script_dir/lib/ai-agent"
+source "$script_dir/lib/tmux-session"
+
+session_name=$(tmux display-message -p "#{session_name}")
+
+# If in code session, create a new session for this directory
+if [ "$session_name" = "code" ]; then
+  zoxide add "$PWD"
+  new_session=$(create_tmux_session "$PWD") || exit
+  setup_tmux_windows "$new_session" "$(default_ai_agent)"
+  exit
+fi
+
+tmux rename-session -t "$session_name" "$(workspace_name "$PWD")"
+# tmux may refuse the name (taken) or rewrite it (dots, colons), so read back what the session is called.
+session_name=$(tmux display-message -p "#{session_name}")
+
+# A lone window is a fresh session, so there is nothing to lose. Otherwise the other
+# windows are only killed on an explicit --reset or after the user agrees.
+window_count=$(tmux list-windows -t "$session_name" | wc -l)
+if [ "$window_count" -gt 1 ] && [ "${1:-}" != "--reset" ] && ! confirm_reset; then
+  echo "Keeping existing setup"
+  exit 0
+fi
+
+# Only the current window survives a reset.
+tmux kill-window -a
+setup_tmux_windows "$session_name" "$(default_ai_agent)"

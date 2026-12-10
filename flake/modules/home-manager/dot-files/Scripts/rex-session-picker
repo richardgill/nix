@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -eo pipefail
+
+export REX_PICKER_SCRIPTS
+REX_PICKER_SCRIPTS=$(dirname -- "$0")
+export REX_PICKER_PREVIOUS_BLOCK="${1:-}"
+source "$REX_PICKER_SCRIPTS/lib/fzf-theme"
+
+# The picker's layer closes when this script exits, so hold any failure on screen.
+pause_on_error() {
+  (( $? != 0 )) || return 0
+  printf '\nPress any key to close.\n' >&2
+  read -rsn1 </dev/tty || true
+}
+trap pause_on_error EXIT
+
+client="${2:?Missing Rex app client ID}"
+"$REX_PICKER_SCRIPTS/rex-session-connect" check "$client"
+sessions=$("$REX_PICKER_SCRIPTS/rex-session-list" sessions)
+
+# fzf runs these through its own shell, which is what expands $REX_PICKER_SCRIPTS.
+list='"$REX_PICKER_SCRIPTS/rex-session-list"'
+preview='"$REX_PICKER_SCRIPTS/rex-session-preview"'
+kill_session='"$REX_PICKER_SCRIPTS/rex-session-connect" kill {s3..}'
+
+sessions_header='  mode: sessions | ^a toggle zoxide dirs | ^q kill'
+dirs_header='  mode: zoxide dirs | ^a toggle sessions'
+show_sessions="change-border-label( sessions )+change-header($sessions_header)+reload-sync($list sessions)"
+show_dirs="change-border-label( zoxide dirs )+change-header($dirs_header)+reload-sync($list dirs)"
+
+# The prompt stays empty; the border label doubles as the current mode.
+toggle="if [[ \$FZF_BORDER_LABEL == ' sessions ' ]]; then echo '$show_dirs'; else echo '$show_sessions'; fi"
+
+# ctrl-q prints this from the environment so fzf fills in {s3..} when the kill runs, not inside the transform.
+export REX_PICKER_KILL_ACTION="execute($kill_session || { printf '\\nPress any key to return.\\n'; read -rsn1 </dev/tty; })+reload-sync($list sessions)"
+
+status=0
+selected=$(FZF_DEFAULT_OPTS="$fzf_theme_opts" fzf \
+  --with-shell 'bash -c' --no-sort \
+  --delimiter=$'\t' --with-nth=2 --border-label ' sessions ' --prompt '' \
+  --header "$sessions_header" \
+  --bind 'tab:down,btab:up' \
+  --bind "ctrl-a:transform:$toggle" \
+  --bind 'ctrl-q:transform:if [[ {1} == session ]]; then printf "%s\n" "$REX_PICKER_KILL_ACTION"; fi' \
+  --preview "$preview {1} {s3..}" --preview-window 'right:55%,<65(down,75%),follow' <<< "$sessions") || status=$?
+# Not choosing is not a failure: 1 is no match, 130 is cancel.
+(( status != 1 && status != 130 )) || exit 0
+(( status == 0 )) || exit "$status"
+
+IFS=$'\t' read -r kind _ target <<< "$selected"
+"$REX_PICKER_SCRIPTS/rex-session-connect" "$kind" "$client" "$target"

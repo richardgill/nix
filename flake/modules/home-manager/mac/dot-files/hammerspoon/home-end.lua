@@ -5,7 +5,7 @@ local properties = hs.eventtap.event.properties
 local targets = { [hs.keycodes.map.home] = hs.keycodes.map.left, [hs.keycodes.map["end"]] = hs.keycodes.map.right }
 local heldKeys = {}
 
--- Lua-pattern translations of Karabiner's frontmost_application_unless bundle regexes.
+-- Leave Home and End untouched in apps that handle these keys themselves.
 local excludedBundles = {
 	"^org%.virtualbox%.app%.VirtualBoxVM$",
 	"^com%.parallels%.desktop%.console$",

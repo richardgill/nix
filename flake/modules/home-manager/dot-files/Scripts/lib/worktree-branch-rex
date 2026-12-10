@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Sourced by worktree-branch, which provides die, agent and the argc_* options.
+
+source "$(dirname -- "${BASH_SOURCE[0]}")/rex-session" || return
+
+# Creates the Rex session for a new checkout and prints its ID.
+# Called as $(...) || die, where set -e has no effect, so each step returns on failure.
+# rex, jq and switch_client report the cause; worktree-branch adds the checkout context.
+setup_worktree_session() {
+  local cwd="$1" setup_command="$2" label session tabs created window client
+  invoking_location >/dev/null || die "this shell is not hosted by the local Rex server"
+  label=$(workspace_name "$cwd")
+  session=$(find_session "$label") || return
+  [[ -z "$session" ]] || die "a Rex session named $label already exists"
+
+  tabs=$(session_tabs "$cwd" "$agent" "$argc_cmd" "$setup_command")
+  created=$(create_session "$label" "$tabs") || return
+  IFS=$'\t' read -r session window <<< "$created"
+  printf 'Created Rex session %s for %s.\n' "$label" "$cwd" >&2
+
+  hosting_rex window focus -s "$session" "$window" >/dev/null || return
+  if [[ -z "$argc_no_switch" ]]; then
+    client=$(invoking_app_client) || die "open $label manually, or pass --no-switch next time"
+    switch_client "$client" "$session" "$window" >&2 || return
+  fi
+  printf '%s\n' "$session"
+}

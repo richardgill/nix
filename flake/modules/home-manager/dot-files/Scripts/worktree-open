@@ -1,68 +1,13 @@
 #!/usr/bin/env bash
-# @describe Setup tmux windows for worktree development
-# @flag --reset Reset by closing all windows and restarting with fresh setup
+# @describe Set up a workspace for worktree development
+# @flag --reset Rebuild the current workspace layout
+# @option --backend[tmux|rex] Workspace backend (inferred if omitted)
 
-eval "$(argc --argc-eval "$0" "$@")"
+argc_eval=$(argc --argc-eval "$0" "$@") || exit
+eval "$argc_eval"
 
-source "$(dirname "$0")/tmux-setup-windows"
-
-# Kill the current window's panes except the active one, then recreate worktree-open setup
-reset_windows() {
-  session_name=$(tmux display-message -p "#{session_name}")
-  current_window=$(tmux display-message -p "#{window_id}")
-
-  # Get all window IDs in the session except the current one
-  tmux list-windows -t "$session_name" -F "#{window_id}" | while read -r window_id; do
-    if [ "$window_id" != "$current_window" ]; then
-      tmux kill-window -t "$window_id"
-    fi
-  done
-
-  setup_tmux_windows
-}
-
-# Check if we're in tmux and if multiple windows already exist
-if [ -n "$TMUX" ]; then
-  session_name=$(tmux display-message -p "#{session_name}")
-
-  # If in code session, create a new session for this directory
-  if [ "$session_name" = "code" ]; then
-    expanded_path="$(pwd)"
-    new_session=$(create_session_for_path "$expanded_path")
-    setup_tmux_windows "$new_session"
-    exit 0
-  fi
-
-  tmux rename-session -t "$session_name" "$(session_name_for_path "$(pwd)")"
-  session_name=$(tmux display-message -p "#{session_name}")
-
-  # Count total windows in the session
-  existing_windows=$(tmux list-windows -t "$session_name" | wc -l)
-
-  if [ "$existing_windows" -gt 1 ]; then
-    # Windows exist - check if reset was explicitly requested
-    if [ -n "$argc_reset" ]; then
-      reset_windows
-    else
-      # Auto-detect and prompt for reset
-      read -p "Worktree windows already exist. Reset? (y/n) " -n 1 -r
-      echo
-      if [[ $REPLY =~ ^[Yy]$ ]]; then
-        reset_windows
-      else
-        echo "Keeping existing setup"
-        exit 0
-      fi
-    fi
-  else
-    # No existing windows, just setup
-    setup_tmux_windows
-  fi
-else
-  # Not in tmux
-  if [ -n "$argc_reset" ]; then
-    echo "Error: --reset requires running inside a tmux session"
-    exit 1
-  fi
-  setup_tmux_windows
-fi
+script_dir=$(dirname -- "$0")
+source "$script_dir/lib/workspace-backend" || exit
+backend=$(resolve_backend "${argc_backend:-}") || exit
+# tmux is also the fallback outside any workspace; worktree-open-tmux rejects that case.
+exec "$script_dir/worktree-open-$backend" ${argc_reset:+--reset}

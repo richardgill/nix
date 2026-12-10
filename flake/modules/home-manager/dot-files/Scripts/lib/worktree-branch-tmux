@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Sourced by worktree-branch, which provides agent and the argc_* options.
+
+source "$(dirname -- "${BASH_SOURCE[0]}")/tmux-session" || return
+
+# Creates the tmux session for a new checkout and prints its name.
+# Called as $(...) || die, where set -e has no effect, so each step returns on failure.
+setup_worktree_session() {
+  local cwd="$1" setup_command="$2" session
+  session=$(create_tmux_session "$cwd" "$argc_no_switch") || return
+  setup_tmux_windows "$session" "$agent" "$argc_cmd" || return
+  tmux send-keys -t "${session}:long" "$setup_command" Enter || return
+  printf '%s\n' "$session"
+}

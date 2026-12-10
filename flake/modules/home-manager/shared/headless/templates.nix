@@ -21,11 +21,11 @@ let
       root = flakeRoot;
       fileset = lib.fileset.unions [
         (flakeRoot + "/modules/home-manager/dot-files")
-        (flakeRoot + "/template-builder")
+        (flakeRoot + "/template-builder/build-templates.bundle.mjs")
       ];
     };
 
-    nativeBuildInputs = [ pkgs.bun ];
+    nativeBuildInputs = [ pkgs.nodejs_24 ];
 
     # Write data as JSON file
     passAsFile = [ "dataJson" ];
@@ -33,7 +33,7 @@ let
 
     buildPhase = ''
       cd template-builder
-      bun ./build-templates.bundle.js \
+      node ./build-templates.bundle.mjs \
         --data-file $dataJsonPath \
         --outDir $out \
         --external-skill gh-stack=${inputs.gh-stack}/skills/gh-stack \

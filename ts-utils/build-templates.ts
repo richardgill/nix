@@ -1,6 +1,5 @@
-#!/usr/bin/env bun
-import { parseArgs } from "util";
-import { join, dirname, basename, relative } from "path";
+import { parseArgs } from "node:util";
+import { join, dirname, basename, relative } from "node:path";
 import {
   mkdirSync,
   readFileSync,
@@ -11,26 +10,44 @@ import {
   readdirSync,
   existsSync,
   statSync,
-} from "fs";
+} from "node:fs";
 import Handlebars from "handlebars";
 import { z } from "zod";
 import { directories, rootTemplates, DOT_FILES_PATH } from "./template-config";
 import {
-  activeWebSearchProvider,
-  agents,
+  getAgents,
+  webSearchProviders,
   type AgentConfig,
-  type AgentModelProfiles,
-  type AgentModels,
   type AgentName,
   type ModelFamily,
   type WebSearchProvider,
+  type WebSearchProviderId,
 } from "./agent-config";
 
 Handlebars.registerHelper("eq", (a, b) => a === b);
 
+const modelProfileSchema = z
+  .object({ model: z.string(), thinkingLevel: z.string() })
+  .strict();
+
 const templateDataSchema = z
   .object({
     beeperEnabled: z.boolean(),
+    webSearchProviderId: z.enum(
+      Object.keys(webSearchProviders) as [
+        WebSearchProviderId,
+        ...WebSearchProviderId[],
+      ],
+    ),
+    piClassifier: z.string().nullable(),
+    piModelProfiles: z
+      .object({
+        economical: modelProfileSchema,
+        balanced: modelProfileSchema,
+        strong: modelProfileSchema,
+        xstrong: modelProfileSchema,
+      })
+      .strict(),
     isDarwin: z.boolean(),
     isLinux: z.boolean(),
     isAarch64Linux: z.boolean(),
@@ -58,8 +75,6 @@ type RenderContext = TemplateData & {
   agent?: AgentName;
   binary: string;
   modelFamily?: ModelFamily;
-  models?: AgentModels;
-  modelProfiles?: AgentModelProfiles;
   builtInWebSearch?: boolean;
   webSearchName?: string;
   webFetchName?: string;
@@ -73,12 +88,18 @@ export type ExternalSkill = {
 
 export type ExternalSkills = Readonly<Record<string, ExternalSkill>>;
 
-const getAgentBinary = (agent: AgentName) => agents[agent].binary;
-const getAgentModelFamily = (agent: AgentName) => agents[agent].modelFamily;
-const getAgentModels = (agent: AgentName) =>
-  (agents[agent] as AgentConfig).models;
-const getAgentModelProfiles = (agent: AgentName) =>
-  (agents[agent] as AgentConfig).modelProfiles;
+const getAgentsFor = (data: TemplateData) =>
+  getAgents(webSearchProviders[data.webSearchProviderId]);
+
+const getAgentContext = (agent: AgentName, config: AgentConfig) => ({
+  agent,
+  binary: config.binary,
+  modelFamily: config.modelFamily,
+  builtInWebSearch: config.builtInWebSearch,
+  webSearchName: config.webSearchName,
+  webFetchName: config.webFetchName,
+  webSearchProvider: config.webSearchProvider,
+});
 
 const parseCliArgs = () => {
   const { values } = parseArgs({
@@ -265,24 +286,16 @@ const processSharedContent = (
 ) => {
   const sharedPath = join(rootDir, DOT_FILES_PATH, "ai-agents/shared");
 
-  for (const [agent, config] of Object.entries(agents) as [
+  for (const [agent, config] of Object.entries(getAgentsFor(data)) as [
     AgentName,
-    (typeof agents)[AgentName],
+    AgentConfig,
   ][]) {
     const agentData: RenderContext = {
       ...data,
-      agent,
-      binary: getAgentBinary(agent),
-      modelFamily: getAgentModelFamily(agent),
-      models: getAgentModels(agent),
-      modelProfiles: getAgentModelProfiles(agent),
-      builtInWebSearch: config.builtInWebSearch,
-      webSearchName: config.webSearchName,
-      webFetchName: config.webFetchName,
-      webSearchProvider: activeWebSearchProvider,
+      ...getAgentContext(agent, config),
     };
     const excludeSkills: readonly string[] = [
-      ...((config as AgentConfig).excludeSkills ?? []),
+      ...(config.excludeSkills ?? []),
       ...(data.beeperEnabled ? [] : ["beeper"]),
     ];
 
@@ -340,6 +353,7 @@ const processDirectory = (
   const sourceDir = join(rootDir, DOT_FILES_PATH, dirName);
   const outputDir = join(outDir, dirName);
   const isAiAgents = dirName === "ai-agents";
+  const agents = getAgentsFor(data);
 
   const processRecursively = (
     currentPath: string,
@@ -365,18 +379,9 @@ const processDirectory = (
         let subContext = context;
         if (isAiAgents && entry.name in agents) {
           const agentName = entry.name as AgentName;
-          const agentConfig = agents[agentName];
           subContext = {
             ...context,
-            agent: agentName,
-            binary: getAgentBinary(agentName),
-            modelFamily: getAgentModelFamily(agentName),
-            models: getAgentModels(agentName),
-            modelProfiles: getAgentModelProfiles(agentName),
-            builtInWebSearch: agentConfig.builtInWebSearch,
-            webSearchName: agentConfig.webSearchName,
-            webFetchName: agentConfig.webFetchName,
-            webSearchProvider: activeWebSearchProvider,
+            ...getAgentContext(agentName, agents[agentName]),
           };
         }
 
@@ -405,7 +410,7 @@ const processDirectory = (
   processRecursively(sourceDir, outputDir, { ...data, binary: "" });
 };
 
-export const buildTemplates = () => {
+const buildTemplates = () => {
   const {
     dataFile,
     outDir,
@@ -417,7 +422,7 @@ export const buildTemplates = () => {
     externalSkillOverlaySpecs,
   );
 
-  const repoRoot = dirname(import.meta.dir);
+  const repoRoot = dirname(import.meta.dirname);
   const rootDir = existsSync(join(repoRoot, "flake"))
     ? join(repoRoot, "flake")
     : repoRoot;
@@ -460,3 +465,5 @@ export const buildTemplates = () => {
 
   console.log("\nBuild complete!");
 };
+
+buildTemplates();

@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir=$(dirname -- "$0")
+source "$script_dir/lib/ai-agent"
+source "$script_dir/lib/rex-session"
+
+die() {
+  printf '%s\n' "$*" >&2
+  exit 1
+}
+
+# Reads a session snapshot and prints window<TAB>block for its only tab when that is a single plain
+# shell: the bare session rex-session-connect creates for a picked directory. Prints nothing otherwise.
+single_shell_tab() {
+  jq -er '
+    def only: select(length == 1) | .[0];
+    ((.windows | only) as $window
+     | $window.layers | only | select(.kind == "tiled")
+     | .blocks | only | select(.flavor == "com.superlogical.terminal.shell")
+     | [$window.window_id, .block_id] | @tsv) // ""
+  '
+}
+
+# Adds the workspace tabs after the given shell's tab, which becomes the editor tab. Prints the landing tab.
+expand_workspace() {
+  local session="$1" editor_window="$2" cwd="$3" tabs args
+  tabs=$(session_tabs "$cwd" "$(default_ai_agent)") || return
+  args=$(jq -nc --arg session "$session" --arg editor "$editor_window" --argjson tabs "$tabs" \
+    --argjson nvim "$NVIM_TAB" --argjson agent "$FIRST_AGENT_TAB" '
+      {session_id: $session, editor_window: $editor, tabs: $tabs, editor_index: ($nvim + 1), landing_index: ($agent + 1)}
+    ') || return
+  hosting_rex do -s "$session" "$script_dir/lib/rex-expand-workspace.lua" --args "$args" --json |
+    jq -er 'strings | select(length > 0)'
+}
+
+# Reads a session snapshot. Succeeds when it has several tabs and one of them holds this shell.
+multiple_tabs_here() {
+  jq -e --arg block "${REX_BLOCK:-}" '
+    (.windows | length > 1) and any(.windows[].layers[].blocks[]; .block_id == $block)
+  ' >/dev/null
+}
+
+# Makes the tab the session's active one, then brings the app to it.
+show_workspace() {
+  local client="$1" session="$2" window="$3"
+  hosting_rex window focus -s "$session" "$window" >/dev/null
+  switch_client "$client" "$session" "$window"
+}
+
+# Builds the workspace around one shell: adds the tabs after it, shows the landing tab, then starts the editor in it.
+build_workspace_around() {
+  local client="$1" session="$2" window="$3" block="$4" landing
+  landing=$(expand_workspace "$session" "$window" "$(pwd -P)")
+  show_workspace "$client" "$session" "$landing"
+  # Sent last: once the editor starts, it hides anything this script printed.
+  hosting_rex send -s "$session" -w "$window" -b "$block" 'v .'
+  hosting_rex send-key -s "$session" -w "$window" -b "$block" enter
+}
+
+# A populated workspace holding this shell: offer a reset. A bare one-shell session: build the
+# workspace around that shell. Anything else: just switch to it.
+open_existing_workspace() {
+  local session="$1" snapshot client shell window block
+  snapshot=$(hosting_rex session inspect "$session" --json)
+  if multiple_tabs_here <<< "$snapshot"; then
+    if confirm_reset; then
+      reset_workspace "$session"
+    else
+      printf 'Keeping existing setup\n'
+    fi
+    return
+  fi
+
+  client=$(invoking_app_client)
+  shell=$(single_shell_tab <<< "$snapshot")
+  if [[ -z "$shell" ]]; then
+    switch_client "$client" "$session"
+    return
+  fi
+  IFS=$'\t' read -r window block <<< "$shell"
+  build_workspace_around "$client" "$session" "$window" "$block"
+}
+
+open_workspace() {
+  local cwd label client session tabs created landing
+  cwd=$(pwd -P)
+  label=$(workspace_name "$cwd")
+  [[ -n "$label" ]] || die "Cannot derive a Rex session label from: $cwd"
+  [[ "$label" != code ]] || die "The code session is a landing workspace. Change to a checkout first."
+
+  session=$(find_session "$label")
+  if [[ -n "$session" ]]; then
+    open_existing_workspace "$session"
+    return
+  fi
+
+  client=$(invoking_app_client)
+  tabs=$(session_tabs "$cwd" "$(default_ai_agent)")
+  created=$(create_session "$label" "$tabs")
+  IFS=$'\t' read -r session landing <<< "$created"
+  show_workspace "$client" "$session" "$landing"
+}
+
+# Reads a session snapshot and prints its other tabs, once it confirms this shell is in the given one.
+other_windows() {
+  local window="$1"
+  jq -er --arg window "$window" --arg block "$REX_BLOCK" '
+    .windows |
+    select(any(.[]; .window_id == $window and any(.layers[].blocks[]; .block_id == $block))) |
+    map(.window_id) | select(all(.[]; type == "string" and length > 0)) |
+    map(select(. != $window)) | @tsv
+  '
+}
+
+reset_workspace() {
+  local expected_session="${1:-}" location session window snapshot label old_ids client
+  local old_windows=()
+  location=$(invoking_location) || die "Cannot determine the invoking Rex tab."
+  IFS=$'\t' read -r session window <<< "$location"
+  [[ -z "$expected_session" || "$session" == "$expected_session" ]] ||
+    die "The invoking Rex tab changed sessions. Not resetting."
+
+  snapshot=$(hosting_rex session inspect "$session" --json)
+  label=$(jq -er --arg session "$session" 'select(.session_id == $session) | .label | strings' <<< "$snapshot")
+  [[ "$label" != code ]] || die "The code session is a landing workspace. Cannot reset it."
+  old_ids=$(other_windows "$window" <<< "$snapshot") ||
+    die "Cannot verify the invoking Rex tab or snapshot the other tabs."
+  IFS=$'\t' read -r -a old_windows <<< "$old_ids"
+
+  client=$(invoking_app_client)
+  # A denied client switch should not cost the user their old tabs.
+  build_workspace_around "$client" "$session" "$window" "$REX_BLOCK"
+  if [[ -n "$old_ids" ]]; then
+    hosting_rex window close -s "$session" "${old_windows[@]}" >/dev/null
+  fi
+}
+
+if [[ "${1:-}" == --reset ]]; then
+  reset_workspace
+else
+  open_workspace
+fi

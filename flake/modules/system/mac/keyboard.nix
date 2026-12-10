@@ -1,5 +1,24 @@
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 let
+  capsLockToF19 = {
+    HIDKeyboardModifierMappingSrc = 30064771129; # Caps Lock (0x700000039)
+    HIDKeyboardModifierMappingDst = 30064771182; # F19 (0x70000006E)
+  };
+  rightOptionToF18 = {
+    HIDKeyboardModifierMappingSrc = 30064771302; # Right Option (0x7000000E6)
+    HIDKeyboardModifierMappingDst = 30064771181; # F18 (0x70000006D)
+  };
+  builtInKeyboard = {
+    "Built-In" = true;
+    PrimaryUsagePage = 1; # Generic Desktop
+    PrimaryUsage = 6; # Keyboard
+  };
+  # Device-specific mappings replace the global list, so the built-in keyboard repeats Caps Lock.
+  keyMappingScript = pkgs.writeShellScript "hyper-key-mapping" ''
+    /usr/bin/hidutil property --set ${pkgs.lib.escapeShellArg (builtins.toJSON { UserKeyMapping = [ capsLockToF19 ]; })}
+    /usr/bin/hidutil property --matching ${pkgs.lib.escapeShellArg (builtins.toJSON builtInKeyboard)} \
+      --set ${pkgs.lib.escapeShellArg (builtins.toJSON { UserKeyMapping = [ capsLockToF19 rightOptionToF18 ]; })}
+  '';
   monitorScript = pkgs.writeShellScript "qmk-keyboard-monitor" ''
     export PATH="${pkgs.coreutils}/bin:/run/current-system/sw/bin:/usr/sbin:$PATH"
     while true; do
@@ -15,22 +34,12 @@ in
 {
   system.keyboard = {
     enableKeyMapping = true;
-    userKeyMapping = [
-      {
-        HIDKeyboardModifierMappingSrc = 30064771129; # Caps Lock (0x700000039)
-        HIDKeyboardModifierMappingDst = 30064771182; # F19 (0x70000006E), F18 is the emoji bridge
-      }
-    ];
+    userKeyMapping = [ capsLockToF19 ];
   };
 
   # nix-darwin applies this at activation only; one agent handles login and new keyboards.
   launchd.user.agents.hyper-key-mapping.serviceConfig = {
-    ProgramArguments = [
-      "/usr/bin/hidutil"
-      "property"
-      "--set"
-      (builtins.toJSON { UserKeyMapping = config.system.keyboard.userKeyMapping; })
-    ];
+    ProgramArguments = [ "${keyMappingScript}" ];
     RunAtLoad = true;
     StartInterval = 5;
   };

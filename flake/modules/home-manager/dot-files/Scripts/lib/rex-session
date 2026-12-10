@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Shared by the Rex session picker, worktree-open-rex, worktree-branch and pi-delegate.
+
+source "$(dirname -- "${BASH_SOURCE[0]}")/workspace-backend" || return
+
+# Every call acts on the already-running Rex server hosting this shell: never start one, and ignore
+# inherited home, session and client selectors. REX_SERVER is kept: when set, it names that server.
+hosting_rex() {
+  env -u REX_HOME -u REX_SESSION -u REX_CLIENT rex --autostart=false "$@"
+}
+
+# Prints session<TAB>window for the tab holding this shell.
+# Checkouts live on this host, so refuse a server reached any other way than as this user over its local socket.
+invoking_location() {
+  hosting_rex whoami --json | jq -er --arg block "${REX_BLOCK:-}" --argjson uid "$UID" '
+    select(.principal.transport == "unix" and .principal.uid == $uid and $block != "" and .block_id == $block) |
+    [.session_id, .window_id] | select(all) | @tsv
+  '
+}
+
+# Prints the ID of the session with this label, or nothing when there is none.
+find_session() {
+  hosting_rex session ls --json | jq -er --arg label "$1" '
+    [.sessions[] | select(.label == $label)] |
+    if length > 1 then error("More than one Rex session named \($label | @json). Pick the session directly.")
+    else .[0].session_id // "" end
+  '
+}
+
+# Positions in session_tabs. The agent tabs only exist when an agent is given.
+NVIM_TAB=0 FIRST_AGENT_TAB=3
+
+# Prints the workspace tabs in layout order: nvim, short, long, then two agent tabs unless agent is empty.
+session_tabs() {
+  local cwd="$1" agent="$2" first_agent_command="${3:-$2}" long_command="${4:-}"
+  jq -nc --arg cwd "$cwd" --arg agent "$agent" --arg first "$first_agent_command" --arg long "$long_command" '
+    def tab($name; $input): {
+      window_label: $name,
+      layout: {block: {
+        flavor: "com.superlogical.terminal.shell",
+        options: {cwd: $cwd, initial_input: (if $input == "" then "" else $input + "\n" end)}
+      }}
+    };
+    [tab("nvim"; "v ."), tab("short"; ""), tab("long"; $long)] +
+    (if $agent == "" then [] else [tab($agent; $first), tab($agent; $agent)] end)
+  '
+}
+
+# Creates a session from session_tabs output and prints session<TAB>landing tab.
+# The landing tab is the first agent, or the editor without agents.
+create_session() {
+  local label="$1" tabs="$2" request
+  request=$(jq -nc --arg label "$label" --argjson tabs "$tabs" '{label: $label, initial_windows: $tabs}') || return
+  hosting_rex api call session.create "$request" |
+    jq -er --argjson agent "$FIRST_AGENT_TAB" --argjson nvim "$NVIM_TAB" '
+      [.session_id, (.initial_windows[$agent] // .initial_windows[$nvim]).window_id] | select(all) | @tsv
+    '
+}
+
+# Prints the app to switch: the one that owns this shell's block, else the only app connected.
+# An app claims an ownerless block when it first shows it, and owns the picker layer it opened.
+# So a shell shared by two apps stays with whichever showed it first.
+invoking_app_client() {
+  local owner=""
+  if [[ -n "${REX_BLOCK:-}" ]]; then
+    owner=$(hosting_rex block inspect "$REX_BLOCK" --json 2>/dev/null | jq -r '.block.owner // empty') || true
+  fi
+  hosting_rex client ls --json | jq -er --arg owner "$owner" '
+    [.clients[] | select(.info.kind == "app") | .client_id] |
+    if any(.[]; . == $owner) then $owner
+    elif length == 1 then .[0]
+    else error("Expected one Rex app connected to this host; found \(length).") end
+  '
+}
+
+# Brings the app to a session, and to one of its tabs when a window is given.
+# Making that tab the session's active one is a separate step: rex window focus.
+switch_client() {
+  local client="$1" session="$2" window="${3:-}"
+  if ! hosting_rex -C "$client" --timeout=5s do session.select "session_id=$session" ${window:+"window_id=$window"}; then
+    printf 'Could not switch to %s. Check that Remote Control is enabled in the Rex app.\n' "$session" >&2
+    return 1
+  fi
+}

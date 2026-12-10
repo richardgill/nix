@@ -5,11 +5,11 @@ These instructions override the same-checkout workflows below. Every active pull
 Plan the complete stack first, then build it bottom-up. Finish and commit each parent layer before creating its child so the child starts from the parent's completed tip. Give each layer a focused prompt describing only that pull request's concern.
 
 {{#if (eq agent "pi")}}
-Invoke the `tmux-pi` skill for every layer. Create the bottom layer from `main`, then create each child from its parent:
+Invoke the `pi-delegate` skill for every layer. Create the bottom layer from `main`, then create each child from its parent:
 
 ```bash
-tmux-pi --task-slug '<task>' --prompt-file '<prompt-file>' --worktree '<bottom>' --model "{{modelProfiles.strong.providerModel}}" --thinking "{{modelProfiles.strong.thinkingLevel}}"
-tmux-pi --task-slug '<task>' --prompt-file '<prompt-file>' --worktree '<child>' --source-ref '<parent>' --model "{{modelProfiles.strong.providerModel}}" --thinking "{{modelProfiles.strong.thinkingLevel}}"
+pi-delegate --task-slug '<task>' --prompt-file '<prompt-file>' --worktree '<bottom>' --model "{{piModelProfiles.strong.model}}" --thinking "{{piModelProfiles.strong.thinkingLevel}}"
+pi-delegate --task-slug '<task>' --prompt-file '<prompt-file>' --worktree '<child>' --source-ref '<parent>' --model "{{piModelProfiles.strong.model}}" --thinking "{{piModelProfiles.strong.thinkingLevel}}"
 ```
 
 Follow the skill's listener and supervision protocol before moving to the next layer.

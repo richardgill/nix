@@ -76,6 +76,13 @@ vim.keymap.set('n', 'N', 'Nzzzv')
 -- Select all
 vim.keymap.set('n', '<C-a>', 'ggVG', { noremap = true, silent = true })
 
+-- Rex's macOS app sends the physical Home/End keys as Ctrl+A/Ctrl+E, so map them back inside Rex.
+-- Remove once Rex sends real Home/End (test: `cat -v` should show ^[[H / ^[[F, not ^[[97;5u / ^[[101;5u).
+if vim.env.REX_BLOCK then
+  vim.keymap.set({ 'n', 'v', 'o', 'i', 'c' }, '<C-a>', '<Home>', { desc = 'Home (Rex workaround)' })
+  vim.keymap.set({ 'n', 'v', 'o', 'i', 'c' }, '<C-e>', '<End>', { desc = 'End (Rex workaround)' })
+end
+
 -- Indent and keep selection
 vim.api.nvim_set_keymap('v', '>', '>gv', { noremap = true, silent = true })
 

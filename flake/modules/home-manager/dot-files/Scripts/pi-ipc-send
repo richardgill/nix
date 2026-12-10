@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Send a message to a running Pi session via the pi-ipc extension
+# Usage: pi-ipc-send <session-id> [--after-turn|--follow-up] [message]  (reads stdin when message is omitted)
+
+# cd rather than --dir: mise resolves the pnpm version from the working directory
+cd "$HOME/code/pi-extensions/main" || exit 1
+exec pnpm --silent --filter pi-ipc pi-ipc-send "$@"

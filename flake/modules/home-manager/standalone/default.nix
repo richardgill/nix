@@ -15,6 +15,7 @@ in
 {
   imports = [
     ../linux/headless
+    ./rex.nix
     # Credentials are provisioned separately, never copied into the Nix store.
     ../shared/headless/secrets.nix
   ];

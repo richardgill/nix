@@ -9,7 +9,6 @@
   "modules-left": [],
   "modules-center": [],
   "modules-right": [
-    "custom/voxtype",
     "custom/screenrecord",
     "custom/memory-free",
     "network",
@@ -56,12 +55,6 @@
       "on-scroll-up": "shift_up",
       "on-scroll-down": "shift_down"
     }
-  },
-  "custom/voxtype": {
-    "exec": "$HOME/Scripts/nixos/voxtype-waybar",
-    "return-type": "json",
-    "format": "{}",
-    "tooltip": true
   },
   "custom/screenrecord": {
     "exec": "pgrep -x wl-screenrec >/dev/null && echo '{\"text\":\"󰻂\",\"class\":\"recording\"}' || echo ''",

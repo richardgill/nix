@@ -2,6 +2,10 @@
 
 set -euo pipefail
 
+if [[ -z "${TMUX:-}" && -n "${REX_BLOCK:-}" ]]; then
+  exec "$(dirname "$0")/rex-nvim" open "$@"
+fi
+
 # One Neovim per tmux session owns NVIM_SOCKET.
 # Other windows should open their own Neovim instead of stealing that UI.
 

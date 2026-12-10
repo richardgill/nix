@@ -25,28 +25,6 @@
     debug = false;
     config = {
       virtual_modifiers = [ "CapsLock" ];
-      modmap = [
-        {
-          name = "Voxtype push-to-talk";
-          remap = {
-            "KEY_F23" = {
-              skip_key_event = true;
-              press = {
-                launch = [
-                  "/home/${vars.userName}/Scripts/nixos/voxtype-record"
-                  "press"
-                ];
-              };
-              release = {
-                launch = [
-                  "/home/${vars.userName}/Scripts/nixos/voxtype-record"
-                  "release"
-                ];
-              };
-            };
-          };
-        }
-      ];
       keymap = [
         {
           name = "Hyper key mappings";
