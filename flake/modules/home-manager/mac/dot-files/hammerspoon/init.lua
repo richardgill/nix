@@ -2,15 +2,16 @@ hs.window.animationDuration = 0 -- Disable animations globally
 
 local hyperMode = require("hyper-mode")
 local homeEnd = require("home-end")
+local rexPrefix = require("rex-prefix")
 local delayedAppVisibility = require("delayed-app-visibility")
-local emojiMode = require("emoji-mode")
 
-emojiMode.start()
 homeEnd.start()
+rexPrefix.start()
 -- Event taps are inserted at the head: Hyper must route before Home/End.
 hyperMode.start()
 hs.shutdownCallback = function()
 	hyperMode.stop()
+	rexPrefix.stop()
 	homeEnd.stop()
 end
 
@@ -133,7 +134,7 @@ local function launchCmus()
 end
 
 hyperMode.bind("g", function()
-	hs.application.launchOrFocus("Ghostty")
+	hs.application.launchOrFocusByBundleID("com.superlogical.rex")
 end)
 
 hyperMode.bind("m", function()
@@ -172,7 +173,10 @@ hyperMode.bind("w", function()
 end)
 
 hyperMode.bind("z", function()
-	hs.application.launchOrFocus("zoom.us.app")
+	local meetApp = os.getenv("HOME") .. "/Applications/Chrome Apps.localized/Google Meet.app"
+	if not hs.application.launchOrFocus(meetApp) then
+		hs.application.launchOrFocus("zoom.us.app")
+	end
 end)
 
 local menu = hs.menubar.new()

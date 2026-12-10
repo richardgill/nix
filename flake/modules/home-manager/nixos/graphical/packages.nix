@@ -33,6 +33,7 @@ in
       file-roller
       glib
       grim
+      handy
       firefox
       imv
       mpv
@@ -55,7 +56,6 @@ in
       xsettingsd
       xwayland-satellite
       xournalpp
-      inputs.voxtype.packages.${pkgs.stdenv.hostPlatform.system}.vulkan
     ]
     ++ lib.optionals (!isAarch64Linux) [
       ghostty

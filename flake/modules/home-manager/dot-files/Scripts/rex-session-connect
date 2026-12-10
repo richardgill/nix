@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -eo pipefail
+
+source "$(dirname -- "$0")/lib/rex-session"
+
+die() {
+  printf '%s\n' "$*" >&2
+  exit 1
+}
+
+# Prints the session for a directory, creating a bare one-shell session when none exists.
+# worktree-open-rex recognises that shell (single_shell_tab), turns it into the editor tab and adds the rest of the layout.
+session_for_dir() {
+  local path="$1" label session
+  label=$(workspace_name "$path")
+  [[ -n "$label" ]] || die "Cannot derive a Rex session label from: $path"
+
+  session=$(find_session "$label") || return
+  if [[ -z "$session" ]]; then
+    [[ -d "$path" && -x "$path" ]] || die "Cannot enter directory: $path"
+    session=$(hosting_rex new "$label" --cwd "$path" --json | jq -er '.session_id') || return
+  fi
+  printf '%s\n' "$session"
+}
+
+check_app_client() {
+  local client="$1" details
+  details=$(hosting_rex client inspect "$client" --json) || return
+  jq -e --arg client "$client" '.client | .client_id == $client and .info.kind == "app"' <<< "$details" >/dev/null ||
+    die "Not a connected Rex app: $client"
+}
+
+case "${1:-}" in
+  check|session|dir)
+    client="${2:?Missing Rex app client ID}"
+    # Validate the app first so a failed check does not leave a new session behind.
+    check_app_client "$client"
+    [[ "$1" != check ]] || exit 0
+
+    target="${3:?Missing selection}"
+    session="$target"
+    [[ "$1" == session ]] || session=$(session_for_dir "$target")
+    switch_client "$client" "$session"
+    ;;
+  kill)
+    hosting_rex kill "${2:?Missing session ID}" >/dev/null
+    ;;
+  *)
+    echo "Usage: $0 {check CLIENT|session CLIENT ID|dir CLIENT PATH|kill ID}" >&2
+    exit 1
+    ;;
+esac

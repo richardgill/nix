@@ -1,5 +1,6 @@
 {
   lib,
+  pkgs,
   vars,
   inputs,
   config,
@@ -13,6 +14,8 @@
   config =
     let
       phase1Systemd = config.boot.initrd.systemd.enable;
+      rexStatePath = ".local/state/rex";
+      rexStateDir = "${config.users.users.${vars.userName}.home}/${rexStatePath}";
 
       wipeScript = ''
         mkdir /btrfs_tmp
@@ -40,6 +43,10 @@
       users.mutableUsers = lib.mkForce false;
       users.users.${vars.userName}.hashedPasswordFile = "/persistent/passwd_${vars.userName}";
       programs.fuse.userAllowOther = true;
+
+      # During the first switch the user service can start before the bind mount.
+      systemd.user.services.rex.serviceConfig.ExecStartPre =
+        "${pkgs.util-linux}/bin/mountpoint -q ${lib.escapeShellArg rexStateDir}";
 
       environment.persistence."/persistent" = {
         enable = true;
@@ -93,7 +100,6 @@
           # Managed config and skill symlinks remain inside this directory.
           ".codex"
           ".codex-workspaces"
-          ".mcpc"
           ".pi/agent/sessions"
           ".pulumi"
           ".config/chromium"
@@ -134,7 +140,7 @@
           ".local/share/nautilus"
           ".local/share/gvfs-metadata" # Nautilus per-folder sorting and view preferences
           ".local/share/opencode"
-          ".local/share/voxtype"
+          ".local/share/com.pais.handy"
           ".local/share/Steam"
           ".local/share/Rocket League"
           ".local/share/syncthing"
@@ -143,11 +149,17 @@
           ".cache/aube"
           ".cache/codex-runtimes"
           ".cache/elephant"
+          ".cache/huggingface/hub" # Handy's downloaded speech models
           ".cache/ms-playwright"
           ".cache/thumbnails"
           ".local/state/ai-cron"
           ".local/state/codex"
           ".local/state/nvim"
+          # Rex snapshots can contain private workspace data.
+          {
+            directory = rexStatePath;
+            mode = "0700";
+          }
           ".local/state/tmux"
           ".local/state/yazi"
           ".local/state/wireplumber"
@@ -156,6 +168,16 @@
           ".ssh"
           ".mozilla"
           ".tmux/resurrect"
+        ]
+        ++ lib.optionals (config.networking.hostName == "um790") [
+          {
+            directory = ".local/share/pi-bot";
+            mode = "0700";
+          }
+          {
+            directory = ".local/state/pi-telegram";
+            mode = "0700";
+          }
         ];
         files = [
           ".config/monitors.xml"

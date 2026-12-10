@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# What the tmux and Rex workspace scripts share.
+
+# Prints tmux or rex. An explicit choice wins; otherwise the enclosing workspace decides.
+# tmux is the fallback because it can host a new session without an enclosing workspace.
+resolve_backend() {
+  local backend="${1:-}" inferred=tmux
+  [[ -z "${REX_BLOCK:-}" ]] || inferred=rex
+
+  if [[ -z "$backend" && -n "${TMUX:-}" && -n "${REX_BLOCK:-}" ]]; then
+    echo "Error: both TMUX and REX_BLOCK are set; pass --backend tmux or --backend rex" >&2
+    return 1
+  fi
+  if [[ "$backend" == rex && -z "${REX_BLOCK:-}" ]]; then
+    echo "Error: --backend rex requires running inside a Rex block" >&2
+    return 1
+  fi
+  printf '%s\n' "${backend:-$inferred}"
+}
+
+# Names a workspace after its directory, prefixed with the repo when it is a worktree beside main.
+# tmux and Rex share the rule, so one checkout has the same session name on both.
+workspace_name() {
+  local path="$1" parent name
+  name=$(basename -- "$path")
+  parent=$(dirname -- "$path")
+  if [[ -d "$parent/main" ]]; then
+    name="$(basename -- "$parent")/$name"
+  fi
+
+  # Rex trims surrounding whitespace from session labels.
+  name="${name#"${name%%[![:space:]]*}"}"
+  printf '%s\n' "${name%"${name##*[![:space:]]}"}"
+}
+
+confirm_reset() {
+  local answer
+  read -r -n 1 -p 'Worktree windows already exist. Reset? (y/n) ' answer
+  echo
+  [[ "$answer" =~ ^[Yy]$ ]]
+}

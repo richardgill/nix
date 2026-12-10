@@ -164,7 +164,8 @@
     "slack@claude-plugins-official": true,
     "notion@claude-plugins-official": false,
     "posthog@claude-plugins-official": false,
-    "vercel@claude-plugins-official": true
+    "vercel@claude-plugins-official": true,
+    "miro@claude-plugins-official": true
   },
   "sandbox": {
     "enabled": false,
@@ -183,11 +184,11 @@
   },
   "alwaysThinkingEnabled": true,
   "skipDangerousModePermissionPrompt": true,
+  "theme": "dark",
   "voiceEnabled": true,
   "excludeSkills": [],
   "bypassPermissionsModeAccepted": true,
   "feedbackSurveyState": {
     "lastShownTime": 1754325484811
-  },
-  "theme": "dark"
+  }
 }

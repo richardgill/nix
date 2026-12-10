@@ -11,6 +11,10 @@ let
     config.allowUnfree = true;
   };
 
+  terminalNotifier3Pkgs = import inputs.nixpkgs-terminal-notifier-3 {
+    system = prev.stdenv.hostPlatform.system;
+  };
+
   ghStackVersion = "0.1.0";
   ghStackRelease = {
     aarch64-darwin = {
@@ -126,6 +130,16 @@ in
 {
   firefox = firefox151Pkgs.firefox;
   azahar = if prev.stdenv.isDarwin then azaharMacos else prev.azahar;
+
+  # Match the Handy 0.10.0 trial build to avoid downgrading existing settings and models.
+  # Remove the pin and use unstablePkgs.handy once shared unstable has 0.10.0 or newer.
+  # Upstream: https://github.com/cjpais/Handy/releases/tag/v0.10.0
+  handy = inputs.nixpkgs-handy.legacyPackages.${prev.stdenv.hostPlatform.system}.handy;
+
+  # terminal-notifier 2.0.0 hangs on current macOS without showing anything; 3.1.0 works.
+  # Remove this pin once the main nixpkgs inputs package 3.1.0 or newer.
+  # Upstream: https://github.com/julienXX/terminal-notifier/releases, https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/te/terminal-notifier/package.nix
+  terminal-notifier = terminalNotifier3Pkgs.terminal-notifier;
 
   # gh-stack 0.1.0 requires Go 1.26, which is not yet available in this Nixpkgs revision.
   # Remove this release-binary pin when Nixpkgs packages version 0.1.0 or newer.

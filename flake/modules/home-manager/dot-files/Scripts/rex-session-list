@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -eo pipefail
+
+source "$(dirname -- "$0")/lib/rex-session"
+
+# Rows are kind<TAB>display<TAB>target; the picker passes kind and target to preview and connect.
+case "${1:-sessions}" in
+  sessions)
+    # Pin code last. When it does not exist yet, offer ~/code as a directory so connect creates it.
+    hosting_rex session ls --json |
+      jq -r --arg code_dir "$HOME/code" --arg pin $'\033[34m\033[39m code' \
+        --arg icon $'\033[34m\033[39m ' '
+      def session_row($label): ["session", $label, .session_id] | join("\t");
+
+      (.sessions | map(select(.label == "code"))) as $code |
+      (.sessions[] | select(.label != "code") | session_row($icon + (.label | gsub("[[:cntrl:]]"; " ")))),
+      ($code[] | session_row($pin)),
+      (if $code == [] then "dir\t\($pin)\t\($code_dir)" else empty end)
+    '
+    ;;
+  dirs)
+    zoxide query -l | while IFS= read -r path; do
+      if [[ -d "$path" ]]; then
+        case "$path" in
+          "$HOME"|"$HOME"/*) label="~${path#"$HOME"}" ;;
+          *) label="$path" ;;
+        esac
+        printf 'dir\t\033[36m\033[39m %s\t%s\n' "${label//[[:cntrl:]]/ }" "$path"
+      fi
+    done
+    ;;
+  *)
+    echo "Usage: $0 {sessions|dirs}" >&2
+    exit 1
+    ;;
+esac

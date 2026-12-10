@@ -2,6 +2,11 @@
 
 source ~/Scripts/lib/ssh
 
+if is_native_rex_pane; then
+  echo 'tunnel-check is for reverse SSH. In Rex, list attached clients with: rex client ls -s "$REX_BLOCK"' >&2
+  exit 1
+fi
+
 user=${TUNNEL_USER-$USER}
 host=${TUNNEL_HOST-"localhost"}
 port=${TUNNEL_PORT-1999}

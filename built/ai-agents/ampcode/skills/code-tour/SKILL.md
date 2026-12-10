@@ -1,6 +1,6 @@
 ---
 name: code-tour
-description: Create and launch a temporary JSON-driven code tour in the user's running Neovim, with highlighted ranges, contextual buffer annotations, and an indented location list. Use when asked for a code tour or a guided walkthrough of code in nvim/tmux.
+description: Create and launch a temporary JSON-driven code tour in the user's running Neovim, with highlighted ranges, contextual buffer annotations, and an indented location list. Use when asked for a code tour or a guided walkthrough of code in Neovim.
 ---
 
 # Code tour
@@ -9,7 +9,7 @@ Trace the requested behavior, generate a JSON tour, and open it in the correct r
 
 ## Prepare the tour
 
-1. Find the intended tmux session and its Neovim socket. Confirm the editor's working directory before resolving filenames.
+1. Find the main Neovim in the intended Rex or tmux workspace. Confirm the editor's working directory before resolving filenames.
 2. Read the relevant code and trace the behavior from the caller's perspective. Use live buffer contents when unsaved edits may differ from disk.
 3. Write `overlay/branch/<topic>-tour.json` in the repository. Use the schema below, with current line numbers.
 4. Launch synchronously through `--remote-expr`. Validation errors return a nonzero exit before changing an active tour. Correct the JSON rather than bypassing validation.
@@ -19,21 +19,20 @@ Trace the requested behavior, generate a JSON tour, and open it in the correct r
 
 ```json
 {
-  "title": "Starting voice recording",
+  "title": "Starting Handy with Niri",
   "entries": [
     {
-      "filename": "flake/modules/home-manager/dot-files/Scripts/nixos/voxtype-record",
-      "line": 25,
-      "end_line": 30,
-      "location_list_text": "Start recording: lower playback volume, then signal Voxtype",
-      "buffer_annotation": "Keep playback subdued until recording stops, not just until this wrapper exits"
+      "filename": "flake/modules/home-manager/nixos/graphical/niri/config.kdl",
+      "line": 95,
+      "location_list_text": "Start Handy when Niri starts",
+      "buffer_annotation": "Handy is ready for dictation without opening a window at login"
     },
     {
-      "filename": "flake/modules/home-manager/dot-files/Scripts/nixos/voxtype-record",
-      "line": 12,
-      "end_line": 16,
-      "location_list_text": "  duck_sink(): preserve the current volume before lowering it",
-      "buffer_annotation": "Preserve the user's volume so recording doesn't leave audio permanently quieter"
+      "filename": "flake/modules/home-manager/dot-files/Scripts/nixos/launch-in-app-scope",
+      "line": 20,
+      "end_line": 25,
+      "location_list_text": "  Launch Handy in an app scope when the Wayland session manager is active",
+      "buffer_annotation": "Without an active session manager, launch directly in a separate session"
     }
   ]
 }
@@ -58,10 +57,22 @@ Do not add other fields, step numbers, anchors, explicit depths, or nested child
 - Prefer repo-relative filenames. The renderer appends `basename:line` to each list row, so do not repeat the path there. Mention the subsystem or directory in the description when basenames would be ambiguous.
 - Prefer fewer important, cohesive ranges: a function, branch, or meaningful block. Do not turn every statement in one file into a separate entry. Add a callee entry only when seeing its implementation explains something important.
 - Use `location_list_text` to orient the reader: what role does this range play in the larger flow? Use `buffer_annotation` to reveal intent, an invariant, a tradeoff, a surprising consequence, or an external boundary.
-- Avoid annotations that merely translate syntax, such as `save volume -> set output to 0.1`. Prefer context, such as `Preserve the user's volume so recording doesn't leave audio permanently quieter`. Ground claims in the code; do not invent motivation or repeat the list description.
+- Avoid annotations that merely translate syntax, such as `pass --start-hidden`. Prefer context, such as `Handy is ready for dictation without opening a window at login`. Ground claims in the code; do not invent motivation or repeat the list description.
 - Keep annotations brief and insightful. Omit low-value annotations rather than filling every range with text. Do not add synthetic numbered labels or a repetitive `Tour:` prefix.
 
-## Find the socket and launch
+## Find the editor and launch
+
+### Rex
+
+Run on the server that hosts the requested workspace. Use `rex session ls --json` to find its session ID; omit `--session` only when the current Rex workspace is the intended target. `rex-nvim rpc` targets the main editor started by `v` without starting another editor or switching Rex tabs. If no main editor is running, ask the user to start it with `v .` in their editor tab.
+
+```sh
+rex-nvim rpc --session "$SESSION" 'getcwd()'
+rex-nvim rpc --session "$SESSION" \
+  "luaeval(\"require('custom.code-tour').open(_A)\", '/absolute/path/to/overlay/branch/example-tour.json')"
+```
+
+### tmux
 
 The main Neovim in a tmux session normally owns the session's `NVIM_SOCKET`. Use the requested session; do not assume the agent's session is the target.
 
@@ -104,6 +115,10 @@ Inside the tour tab, in normal mode:
 Stop programmatically:
 
 ```sh
+# Rex
+rex-nvim rpc --session "$SESSION" "luaeval(\"require('custom.code-tour').clear()\")"
+
+# tmux
 nvim --server "$SOCKET" --remote-expr \
   "luaeval(\"require('custom.code-tour').clear()\")"
 ```

@@ -7,6 +7,18 @@ fi
 
 export PI_EXTENSION_CONFIG_DIR="${PI_EXTENSION_CONFIG_DIR:-$HOME/.pi/agent/extension-config}"
 
-pi_bin="$(mise which pi)"
+model_scope=@modelScope@
+case "${1:-}" in
+    auth|config|install|list|mcp|remove|uninstall|update)
+        # Pass management commands through unchanged: `pi update --models` refreshes the catalog.
+        ;;
+    *)
+        if [[ -n "$model_scope" ]]; then
+            set -- --models "$model_scope" "$@"
+        fi
+        ;;
+esac
+
+pi_bin="${PI_EXECUTABLE:-$(mise which pi)}"
 # Hide server displays so Pi copies via OSC 52 to the terminal client, not the server clipboard; child GUI commands lose display access too.
 exec env -u DISPLAY -u WAYLAND_DISPLAY "$pi_bin" "$@"

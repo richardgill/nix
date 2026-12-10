@@ -13,8 +13,8 @@ metadata:
     subProcess: true
     subProcessContext: fresh
     allowChildDelegation: false
-    model: {{modelProfiles.balanced.providerModel}}
-    thinkingLevel: {{modelProfiles.balanced.thinkingLevel}}
+    model: {{piModelProfiles.balanced.model}}
+    thinkingLevel: {{piModelProfiles.balanced.thinkingLevel}}
 {{/if}}
 {{#if builtInWebSearch}}
 allowed-tools: {{webSearchName}}, {{webFetchName}}, Bash, Read, Grep, Glob, Task

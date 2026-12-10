@@ -44,6 +44,8 @@
 - Use `~/code/noisy-files/` for persistent bulky scratch files or generated/reference material that should not live in a repo.
 - Only use `/tmp/` for truly ephemeral files that do not need to survive reboot.
 - My tmux sessions normally correspond to one repository or worktree, with separate windows for the editor, short and long-running shells, and AI agents.
+- Run `rex skill show` to see how to use rex.
+- If `$TMUX` is set, you’re in tmux (even if `$REX_BLOCK` is also set); otherwise a set `$REX_BLOCK` indicates a native Rex pane.
 
 ## Workflow
 
@@ -66,7 +68,7 @@
 - "Manual testing" means running commands to test something like a human would. Do it by default unless asked otherwise.
 - Watch gh checks by running `gh pr checks --watch --fail-fast || gh run view --log-failed | tail -n 200` in background
   - “🟢”, “green”, “baby”, or “babysit” means: watch the gh checks until they're successful, make any small fixes, and rerun any transient failures until all checks are green. If the issue needs my input, notify me.
-- When the user asks to open/show/launch a URL or link on their machine, use: `open '<url>'`. If ambiguous, ask: “Should I just open it for you, or should I inspect/interact with it?”
+- When the user asks to open/show/launch a URL or link on their machine, use `open '<url>'` If ambiguous, ask: “Should I just open it for you, or should I inspect/interact with it?”
 - To retrieve page content from a URL, use WebFetch.
 - The items I'm working on for Xata go here `~/code/notes/content/projects/xata/work-queue.md`
 
@@ -86,6 +88,7 @@ Avoid putting large, generated, vendored, or external trees in overlay/. Use `~/
 - Prefer usage examples that demonstrate how those APIs are called or applied.
 - Use `-` instead of an em dash; never use em dashes.
 - When referencing files, use repo-relative paths: `./folder/file.txt`, `./folder/file.txt:5`, or `./folder/file.txt:4-7`.
+- When sharing X posts or profiles, replace `x.com` with `xitter.cf` by default so they can be read without signing in.
 - Prefer: sketch shape → confirm → implement. Get agreement on structure / APIs / "interfaces" / code seams before implementation details.
 - For UI/email designs, show compact ASCII sketches with real copy, controls, context, and relevant states before coding.
 
@@ -102,13 +105,18 @@ What to include:
 - Omit implementation details unless they are important to the proposed design.
 - Keep it brief and focused on what is needed to review the proposal.
 
-## SSH to local client with reverse tunnel
+## Reach the local client
 
-To check whether this is an SSH session and the reverse tunnel to the local client is available run the `tunnel-check` command.
+### Native Rex (`$REX_BLOCK` set, `$TMUX` unset)
 
-If the reverse tunnel is available, use `tunnel-exec <command>` to run one-off commands on the local client.
+- To open a URL on the Rex client, run `rex open 'URL'` from the pane. If unavailable, find the client label with `rex client ls -s "$REX_BLOCK"`, then run `rex -C CLIENT do client.url.open url='URL'` (requires Remote Control in the client app).
+- To open a file, use `rex open FILE` if available; otherwise print its absolute path for ⌘-click.
+- To write or copy a file to the local client, identify it with `rex client ls -s "$REX_BLOCK"` and find its reachable server in `rex hosts check`. Push the file yourself with `rex cp FILE HOST:Downloads/` (or the requested directory) and verify it arrived. If the client has no reachable Rex server, report the blocker before suggesting a manual pull or SSH.
+- To run a shell command on the client machine, it must also be a reachable Rex host: `rex -S CLIENT_HOST run -s SESSION --wait -- COMMAND ARG...`.
 
-Move files between machines:
+### SSH/ET with a reverse tunnel
+
+Run `tunnel-check` to verify the tunnel. If available, use `tunnel-exec <command>` to run one-off commands on the local client, or SCP to transfer files:
 ```bash
 # remote -> local client
 scp -P ${TUNNEL_PORT:-1999} ./file localhost:~/Downloads/

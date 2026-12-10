@@ -41,6 +41,7 @@
       ../../../../modules/home-manager/nixos/graphical/optional/react-native-debugger.nix
       ../../../../modules/home-manager/nixos/headless/optional/playwright.nix
       ../../../../modules/home-manager/linux/headless/optional/agent-browser.nix
+      ../../../../modules/home-manager/linux/headless/optional/pi-telegram.nix
     ];
 
     custom.aiAgents.pi.mcp.servers = [ "superlogical" ];
@@ -48,7 +49,11 @@
 
   # To get to secure-boot setup mode in bios: Security -> Custom -> Clear. You need to exit the bios without the machine restarting. Do not 'exit and reset', quit the bios without saving (back on far right hand side), which contiues boot.
 
-  services.tailscale.extraSetFlags = [ "--advertise-exit-node" ];
+  services.tailscale.extraSetFlags = [
+    "--advertise-exit-node"
+    "--accept-dns=true"
+  ];
+  custom.rex.tailscaleHostname = "rex-um790";
 
   # Faster boot loader
   boot.loader.timeout = lib.mkForce 3;

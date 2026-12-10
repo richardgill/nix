@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# One-time Slack login for the Pi Slack bridge; tokens are saved under ~/.local/state/pi-slack
+# Usage: pi-slack-login   (then open http://localhost:3118/ with `rex open`, or paste the callback URL)
+
+# cd rather than --dir: mise resolves the pnpm version from the working directory
+cd "$HOME/code/pi-extensions/main" || exit 1
+exec pnpm --silent --filter pi-slack pi-slack-login "$@"

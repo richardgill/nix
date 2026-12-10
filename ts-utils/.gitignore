@@ -1,4 +1,4 @@
-# dependencies (bun install)
+# dependencies (pnpm install)
 node_modules
 
 # output
@@ -6,7 +6,7 @@ out
 dist
 *.tgz
 built
-build-templates.bundle.js
+build-templates.bundle.*
 
 # code coverage
 coverage

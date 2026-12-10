@@ -1,0 +1,201 @@
+#!/usr/bin/env bash
+# @describe Launch a supervised Pi agent in tmux or Rex
+# @option --backend[tmux|rex] Override workspace detection
+# @option --prompt-file! File containing the delegated Pi prompt
+# @option --task-slug! Short lowercase task name used for the window name
+# @flag --skill Mark the child as a skill invocation
+# @flag --block-nested Prevent the launched child from supervised delegation (FAF remains allowed)
+# @flag --no-callback Launch without notifying the parent when the child settles
+# @option --pi-session Pi session file to fork
+# @option --model Pi model
+# @option --thinking Pi thinking level
+# @option --speed[off|fast|flex|ultrafast] Pi request speed for this child (defaults to the machine's delegate speed)
+# @option --target Existing repo or worktree path (defaults to the current tmux or Rex session and directory)
+# @option --worktree Create a worktree with this branch name
+# @option --source-ref Explicit source ref for the new worktree
+
+# argc_* variables are assigned by argc --argc-eval at runtime.
+# shellcheck disable=SC2154
+
+fail() {
+  printf 'Error: %s\n' "$1" >&2
+  exit 2
+}
+
+script_dir=$(cd -- "$(dirname -- "$0")" && pwd -P) || exit 1
+source "$script_dir/lib/workspace-backend" || exit 2
+source "$script_dir/lib/rex-session" || exit 2
+
+resolve_session_id() {
+  local session_file="$1"
+  local session_id
+
+  if [[ -z "$session_file" ]]; then
+    session_id=$(uuidgen) || fail "could not generate a Pi session ID"
+    printf '%s' "$session_id" | tr '[:upper:]' '[:lower:]'
+    return
+  fi
+
+  [[ -f "$session_file" ]] || fail "--pi-session does not exist or is not a file: $session_file"
+  session_id=$(head -n 1 "$session_file" | jq -er 'select(.type == "session") | .id') || fail "--pi-session has no valid session header: $session_file"
+  printf '%s' "$session_id"
+}
+
+prepare_prompt() {
+  local session_id="$1"
+  local source_file="$2"
+  local block_nested="$3"
+  local prepared_file="/tmp/pi-prompt-${session_id}.md"
+  local delegation_instruction='You may delegate distinct, self-contained subtasks when useful, but do not merely redelegate this task.'
+
+  [[ -f "$source_file" ]] || fail "--prompt-file does not exist or is not a file: $source_file"
+  [[ -z "$block_nested" ]] || delegation_instruction='Do not use supervised delegation. You may delegate distinct, self-contained subtasks with pi-delegate --no-callback (fire-and-forget), but do not supervise them or merely redelegate this task.'
+  {
+    printf '%s %s\n\n' 'You are the worker already launched for this task. Treat requests to perform this "in a thread" as already satisfied. Complete only the substantive task; the parent owns follow-on work.' "$delegation_instruction"
+    cat "$source_file"
+  } > "$prepared_file" || fail "could not write the prepared prompt: $prepared_file"
+  printf '%s' "$prepared_file"
+}
+
+# Creates the worktree and its session via worktree-branch, then prints cwd<TAB>session.
+create_worktree() {
+  local backend="$1" common_dir
+  common_dir=$(git rev-parse --path-format=absolute --git-common-dir) || fail "--worktree must be run inside a git worktree"
+  # worktree-branch runs from the main checkout: the directory holding the shared .git.
+  (cd -P -- "$common_dir/.." && "$script_dir/worktree-branch" --backend "$backend" --json --no-switch --no-agent --pull \
+    -- ${argc_source_ref:+"$argc_source_ref"} "$argc_worktree") | jq -er '[.cwd, .session_id] | @tsv'
+}
+
+launch_pi_child() {
+  local backend="$1" session_id="$2" prompt_file="$3" pi_binary
+  local -a argv
+
+  pi_binary=$(type -P pi) || fail "pi is not on PATH"
+  argv=(env -u PI_SKILL_CHILD -u PI_BLOCK_NESTED -u PI_PARENT_SESSION_ID PI_CHILD=1 PI_TASK_SLUG="$argc_task_slug")
+  [[ -n "${argc_no_callback:-}" ]] || argv+=(PI_PARENT_SESSION_ID="$PI_SESSION_ID")
+  [[ -z "${argc_skill:-}" ]] || argv+=(PI_SKILL_CHILD=1)
+  [[ -z "${argc_block_nested:-}" ]] || argv+=(PI_BLOCK_NESTED=1)
+  argv+=("$pi_binary" --speed="${argc_speed:-@delegateSpeed@}")
+  if [[ -n "${argc_pi_session:-}" ]]; then
+    argv+=(--session "$argc_pi_session")
+  else
+    argv+=(--session-id "$session_id")
+  fi
+  [[ -z "${argc_model:-}" ]] || argv+=(--model "$argc_model")
+  [[ -z "${argc_thinking:-}" ]] || argv+=(--thinking "$argc_thinking")
+  argv+=("@$prompt_file")
+
+  "launch_${backend}_delegate" "${argv[@]}"
+}
+
+tmux_session_for_path() {
+  local path="$1" session
+  session=$(tmux list-panes -a -F $'#{session_name}\t#{pane_current_path}' |
+    awk -F '\t' -v path="$path" '$2 == path { print $1; exit }')
+  [[ -n "$session" ]] || fail "could not find the tmux session for $path"
+  printf '%s\n' "$session"
+}
+
+rex_session_for_path() {
+  local path="$1" label session
+  label=$(workspace_name "$path") && [[ -n "$label" ]] || fail "could not determine the Rex workspace name for $path"
+  session=$(find_session "$label") || fail "could not resolve Rex workspace $label for $path"
+  [[ -n "$session" ]] || fail "no Rex workspace named $label for $path; open it with worktree-open first"
+  printf '%s\n' "$session"
+}
+
+# Prints cwd<TAB>session for the workspace that will hold the child: a new worktree,
+# the session owning --target, or the current session and directory.
+resolve_target() {
+  local backend="$1" current_session="${2:-}" cwd session
+  if [[ -n "${argc_worktree:-}" ]]; then
+    create_worktree "$backend"
+    return
+  fi
+  if [[ -z "${argc_target:-}" ]]; then
+    [[ -n "$current_session" ]] || fail "--target is required outside $backend"
+    printf '%s\t%s\n' "$(pwd -P)" "$current_session"
+    return
+  fi
+
+  cwd=$(realpath -- "$argc_target") && [[ -d "$cwd" ]] || fail "target does not exist: $argc_target"
+  session=$("${backend}_session_for_path" "$cwd") || return 2
+  printf '%s\t%s\n' "$cwd" "$session"
+}
+
+launch_tmux_delegate() {
+  local current_session="" target cwd session window_id
+  if [[ -n "${TMUX_PANE:-}" ]]; then
+    current_session=$(tmux display-message -p -t "$TMUX_PANE" '#{session_name}') ||
+      fail "could not identify the current tmux session"
+  fi
+  target=$(resolve_target tmux "$current_session") || return 2
+  IFS=$'\t' read -r cwd session <<< "$target"
+
+  # -n also disables automatic-rename for the window; tmux execs the argv list directly without a shell.
+  window_id=$(tmux new-window -d -P -F '#{window_id}' -t "${session}:" -c "$cwd" -n "$argc_task_slug" "$@") ||
+    fail "failed to launch child Pi"
+
+  # Select the child in another session without moving the client from its current session.
+  if [[ "$session" != "$current_session" ]]; then
+    tmux select-window -t "$window_id" || fail "could not select tmux window $window_id"
+  fi
+  printf '  Tmux window: %s\n' "$window_id"
+}
+
+launch_rex_delegate() {
+  local location current_session target cwd session window client
+  location=$(invoking_location) || fail "could not verify the local Rex session for $REX_BLOCK"
+  IFS=$'\t' read -r current_session _ <<< "$location"
+  target=$(resolve_target rex "$current_session") || return 2
+  IFS=$'\t' read -r cwd session <<< "$target"
+
+  window=$(hosting_rex window new -s "$session" --cwd "$cwd" --focus=false --shell=none --json \
+    "$argc_task_slug" -- "$@" | jq -er '.window_id') ||
+    fail "could not launch child Pi in Rex session $session at $cwd"
+
+  # Supervised children report back through pi-ipc, so only fire-and-forget tabs keep their own notifications.
+  if [[ -z "${argc_no_callback:-}" ]] && { ! client=$(invoking_app_client) ||
+    ! hosting_rex -C "$client" --timeout=5s do client.tab.mute "window_id=$window" muted=true >/dev/null; }; then
+    printf 'Warning: could not mute delegate notifications for Rex tab %s\n' "$window" >&2
+  fi
+  printf '  Rex session: %s\n  Rex window:  %s\n' "$session" "$window"
+}
+
+report_lifecycle() {
+  [[ -z "${argc_no_callback:-}" ]] || return 0
+  jq -nc --arg phase "$1" --arg childSessionId "$2" '{phase: $phase, childSessionId: $childSessionId}' |
+    "$script_dir/pi-ipc-send" "$PI_SESSION_ID" --event delegate.lifecycle >/dev/null 2>&1 || true
+}
+
+run() {
+  local argc_eval
+  argc_eval=$(argc --argc-eval "$0" "$@") || exit
+  eval "$argc_eval"
+
+  [[ "$argc_task_slug" =~ ^[a-z0-9]([a-z0-9-]{0,11}[a-z0-9])?$ ]] || fail "--task-slug must be lowercase, contain only letters, numbers, or hyphens, and be at most 13 characters"
+  [[ "${PI_BLOCK_NESTED:-}" != 1 || -n "${argc_no_callback:-}" ]] || fail "nested supervised delegation is blocked; use --no-callback for fire-and-forget work"
+  [[ -n "${argc_no_callback:-}" || -n "${PI_SESSION_ID:-}" ]] || fail "pi-delegate must be launched from a persisted parent Pi session unless --no-callback is used"
+  [[ -z "${argc_source_ref:-}" || -n "${argc_worktree:-}" ]] || fail "--source-ref requires --worktree"
+  [[ -z "${argc_worktree:-}" || -z "${argc_target:-}" ]] || fail "--worktree cannot be combined with --target"
+
+  local backend session_id prepared_prompt backend_lines callback_status="enabled"
+  [[ -z "${argc_no_callback:-}" ]] || callback_status="disabled"
+
+  # fail inside $(...) only exits the subshell, so stop here before creating a worktree or window.
+  backend=$(resolve_backend "${argc_backend:-}") || exit 2
+  session_id=$(resolve_session_id "${argc_pi_session:-}") || exit 2
+  prepared_prompt=$(prepare_prompt "$session_id" "$argc_prompt_file" "${argc_block_nested:-}") || exit 2
+
+  # Register before launching so even a fast child can clear the wait.
+  report_lifecycle started "$session_id"
+  if ! backend_lines=$(launch_pi_child "$backend" "$session_id" "$prepared_prompt"); then
+    # Clear the pending wait for a worker that never started.
+    report_lifecycle finished "$session_id"
+    exit 2
+  fi
+  printf '✓ %s launched\n  Pi session:  %s\n%s\n  Callback:    %s\n' \
+    "$argc_task_slug" "$session_id" "$backend_lines" "$callback_status"
+}
+
+run "$@"

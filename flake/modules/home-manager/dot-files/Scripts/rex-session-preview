@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+set -eo pipefail
+
+source "$(dirname -- "$0")/lib/rex-session"
+
+rex_quick() {
+  hosting_rex --timeout=1s "$@"
+}
+
+# Prints the terminal to preview: the active tab's focused one, else the pane the picker was
+# opened from, else any tiled terminal. "Session picker" is the picker's own label in rex/init.lua.
+workspace_block() {
+  rex_quick session inspect "$1" --json |
+    jq -r --arg previous "${REX_PICKER_PREVIOUS_BLOCK:-}" '
+      .active_window_id as $active |
+      first(
+        (.windows | sort_by(.window_id != $active))[] |
+        .focused_block_id as $focused |
+        [.layers[] | .kind as $layer | .blocks[] |
+          select(.creator_name == "com.superlogical.terminal" and .label != "Session picker") |
+          if .block_id == $focused then [0, .block_id]
+          elif .block_id == $previous then [1, .block_id]
+          elif $layer == "tiled" then [2, .block_id]
+          else [3, .block_id] end
+        ] | sort | first | .[1] // empty
+      )
+    '
+}
+
+capture_workspace() {
+  local session="$1" block result args
+  block=$(workspace_block "$session") || return
+  if [[ -z "$block" ]]; then
+    echo "No workspace terminal"
+    return
+  fi
+
+  # With only -b, Rex searches the session containing the picker (REX_BLOCK).
+  result=$(rex_quick block call -s "$session" -b "$block" format \
+    '{"format":"vt","trim":true,"max_bytes":16384}') || return
+  # Rex returns the start first. When truncated, read only the tail of that snapshot
+  # and drop its first line, which is cut mid-way.
+  args=$(jq -c 'select(.id) | {id, offset: ([0, .total - 8192] | max), max_bytes: 65536}' <<< "$result") || return
+  if [[ -n "$args" ]]; then
+    rex_quick block call -s "$session" -b "$block" blob_read "$args" |
+      jq -r '.data | sub("^[^\n]*\n"; "")'
+  else
+    jq -r '.content' <<< "$result"
+  fi
+}
+
+case "${1:-}" in
+  session)
+    # fzf owns this preview process and stops it when the row changes or the picker exits.
+    while true; do
+      printf '\033[2J'
+      # fzf follow scrolls to the bottom, so drop trailing blank rows (ignoring colour codes)
+      # and keep only the last screenful.
+      capture_workspace "$2" | awk -v rows="${FZF_PREVIEW_LINES:-60}" '
+        { lines[NR]=$0; gsub(/\033\[[0-9;:]*m/, "") } NF { last=NR }
+        END { for (i=(last>rows ? last-rows+1 : 1); i<=last; i++) print lines[i] }
+      ' || true
+      sleep 1
+    done
+    ;;
+  dir)
+    eza --all --git --icons --color=always -- "$2"
+    ;;
+esac

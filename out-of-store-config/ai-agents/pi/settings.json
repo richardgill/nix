@@ -7,10 +7,6 @@
     "+codemode"
   ],
   "tuiMode": "fullscreen",
-  "enabledModels": [
-    "openai/gpt-6.2-sol",
-    "openai/gpt-6.2-astra"
-  ],
   "steeringMode": "one-at-a-time",
   "followUpMode": "one-at-a-time",
   "shellCommandPrefix": "shopt -s expand_aliases",
@@ -35,7 +31,7 @@
     "blockImages": false
   },
   "doubleEscapeAction": "tree",
-  "lastChangelogVersion": "1.6.1",
+  "lastChangelogVersion": "1.8.0",
   "editorPaddingX": 1,
   "enableSkillCommands": true,
   "packages": [
@@ -53,23 +49,18 @@
     "~/code/pi-extensions/main/extensions/skill-metadata-templates",
     "~/code/pi-extensions/main/extensions/thinking-toggle",
     "~/code/pi-extensions/main/extensions/trust-all-projects",
-    "npm:@calesennett/pi-codex-fast@0.1.12",
-    "npm:pi-codex-status"
+    "~/code/pi-extensions/main/extensions/speed"
   ],
-  "pi-codex-fast": {
-    "enabled": true,
-    "mode": "fast"
-  },
   "deviceId": "368a62fc-b8f9-49f5-bc90-85c338ddd9eb",
   "extensionChangelogVersions": {
-    "{\"source\":\"~/code/pi-extensions/main/extensions/preset\",\"scope\":\"user\"}": "0.0.10",
+    "{\"source\":\"~/code/pi-extensions/main/extensions/preset\",\"scope\":\"user\"}": "0.0.11",
     "{\"source\":\"~/code/pi-extensions/main/extensions/project-resources\",\"scope\":\"user\"}": "0.1.2",
     "{\"source\":\"~/code/pi-extensions/main/extensions/background-bash\",\"scope\":\"user\"}": "0.0.3",
     "{\"source\":\"~/code/pi-extensions/main/extensions/parrot\",\"scope\":\"user\"}": "0.0.3",
     "{\"source\":\"~/code/pi-extensions/main/extensions/pi-up-history\",\"scope\":\"user\"}": "0.0.2",
     "{\"source\":\"~/code/pi-extensions/main/extensions/context-commands\",\"scope\":\"user\"}": "0.0.4",
     "{\"source\":\"~/code/pi-extensions/main/extensions/skill-metadata-templates\",\"scope\":\"user\"}": "0.0.2",
-    "{\"source\":\"npm:pi-codex-status\",\"scope\":\"user\"}": "0.1.0",
-    "{\"source\":\"~/code/pi-extensions/main/extensions/ipc\",\"scope\":\"user\"}": "0.0.1"
+    "{\"source\":\"~/code/pi-extensions/main/extensions/ipc\",\"scope\":\"user\"}": "0.0.1",
+    "{\"source\":\"~/code/pi-extensions/main/extensions/speed\",\"scope\":\"user\"}": "0.1.2"
   }
 }

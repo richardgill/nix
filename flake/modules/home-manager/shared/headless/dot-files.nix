@@ -21,6 +21,23 @@ let
   };
   inherit (templates) builtTemplates templateData;
 
+  pi = config.custom.aiAgents.pi;
+
+  scriptReplacements = {
+    keyring-unlock.python = pkgs.python3.withPackages (p: [ p.dbus-python ]);
+    pi.modelScope = lib.escapeShellArg (
+      lib.concatMapStringsSep "," (
+        name: "${pi.profiles.${name}.model}:${pi.profiles.${name}.thinkingLevel}"
+      ) pi.presets
+    );
+    rex-nvim.flock = lib.getExe' (if pkgs.stdenv.isDarwin then pkgs.flock else pkgs.util-linux) "flock";
+    pi-delegate.delegateSpeed = pi.speed.delegate;
+    tunnel-setup = {
+      hostnamePorts = lib.concatMapStringsSep " " toString config.custom.devForwarding.hostnamePorts;
+      localhostPorts = lib.concatMapStringsSep " " toString config.custom.devForwarding.localhostPorts;
+    };
+  };
+
   # Programmatically generate Scripts entries
   scriptFiles = builtins.readDir ../../dot-files/Scripts;
   linuxOnlyScripts = [
@@ -35,17 +52,20 @@ let
   scriptsEntries =
     lib.mapAttrs'
       (
-        name: type:
-        lib.nameValuePair "Scripts/${name}" {
-          executable = if name == "keyring-unlock" then true else null;
-          source =
-            if name == "keyring-unlock" then
-              pkgs.replaceVars ../../dot-files/Scripts/keyring-unlock {
-                python = pkgs.python3.withPackages (p: [ p.dbus-python ]);
-              }
-            else
-              ../../dot-files/Scripts + "/${name}";
-        }
+        name: _:
+        let
+          path = ../../dot-files/Scripts + "/${name}";
+        in
+        lib.nameValuePair "Scripts/${name}" (
+          if scriptReplacements ? ${name} then
+            {
+              # replaceVars drops the executable bit.
+              executable = true;
+              source = pkgs.replaceVars path scriptReplacements.${name};
+            }
+          else
+            { source = path; }
+        )
       )
       (
         lib.filterAttrs (
@@ -59,6 +79,8 @@ let
 
 in
 {
+  xdg.configFile."rex/init.lua".source = ../../dot-files/rex/init.lua;
+
   home.file =
     scriptsEntries
     // lib.genAttrs (map (name: ".pi/agent/extension-config/${name}") [
@@ -126,7 +148,6 @@ in
       ".pi/agent/AGENTS.md".source = "${builtTemplates}/ai-agents/pi/AGENTS.md";
       ".pi/agent/settings.json".source =
         config.lib.file.mkOutOfStoreSymlink "${homeDir}/code/nix-private/out-of-store-config/ai-agents/pi/settings.json";
-      ".pi/agent/extension-config/preset.jsonc".source = "${builtTemplates}/ai-agents/pi/preset.jsonc";
       ".pi/agent/keybindings.json".source =
         config.lib.file.mkOutOfStoreSymlink "${homeDir}/code/nix-private/out-of-store-config/ai-agents/pi/keybindings.json";
       ".pi/agent/skills".source = "${builtTemplates}/ai-agents/pi/skills";
@@ -159,7 +180,6 @@ in
 
       ".config/ai-agent".text = templateData.defaultAiAgent;
 
-      ".config/voxtype/config.toml".source = ../../dot-files/voxtype/config.toml;
       ".config/pipewire/pipewire.conf.d".source = ../../dot-files/pipewire/pipewire.conf.d;
       ".config/wireplumber/wireplumber.conf.d".source = ../../dot-files/wireplumber/wireplumber.conf.d;
     };

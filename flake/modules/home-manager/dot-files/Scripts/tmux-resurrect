@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-source "$(dirname "$0")/lib/tmux-state"
+source "$(dirname "$0")/lib/tmux-state-paths"
 
 quarantine_file=$(tmux_quarantine_file)
 [[ -f "$quarantine_file" ]] || exit 0

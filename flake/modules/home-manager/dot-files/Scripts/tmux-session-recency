@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-source "$(dirname "$0")/lib/tmux-state"
+source "$(dirname "$0")/lib/tmux-state-paths"
 
 session="${1:-}"
 [[ -n "$session" ]] || exit 0

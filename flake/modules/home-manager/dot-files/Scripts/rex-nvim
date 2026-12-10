@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+die() {
+  printf 'rex-nvim: %s\n' "$*" >&2
+  exit 1
+}
+
+# Same rule as hosting_rex in lib/rex-session: keep REX_SERVER, which names the
+# server hosting this shell, and drop the inherited home, session and client selectors.
+rex_json() {
+  env -u REX_HOME -u REX_SESSION -u REX_CLIENT \
+    rex --autostart=false --timeout=3s "$@" --json
+}
+
+# Prints host<TAB>session for the requested session, or for the one holding this shell.
+resolve_workspace() {
+  rex_json whoami | jq -er --arg session "$1" --arg block "${REX_BLOCK:-}" --argjson uid "$UID" '
+    if .principal.transport != "unix" or .principal.uid != $uid then
+      error("Run on the host and account that own the Rex workspace.")
+    elif $session != "" then [.host_id, $session]
+    elif $block != "" and .block_id == $block and .window_id then [.host_id, .session_id]
+    else error("Run inside Rex or select a session with --session.")
+    end | @tsv
+  '
+}
+
+socket_dir() {
+  local LC_ALL=C dir="${XDG_RUNTIME_DIR:-}/rex-nvim"
+  # Allow 30 bytes for the slash, short key, and .sock suffix.
+  # A socket path holds at most 103 bytes on macOS, the smaller of the two platforms.
+  if [[ "${XDG_RUNTIME_DIR:-}" == /* ]] && (( ${#dir} + 30 <= 103 )); then
+    printf '%s\n' "$dir"
+  else
+    printf '/tmp/rex-nvim-%s\n' "$UID"
+  fi
+}
+
+# Prints this workspace's socket path inside a private per-user directory.
+# Only open may create the directory; rpc treats a missing one as "no editor".
+workspace_socket() {
+  local action="$1" dir key socket
+  dir=$(socket_dir)
+  if [[ "$action" == open ]]; then
+    (umask 077; mkdir -p -- "$dir")
+  elif [[ ! -e "$dir" && ! -L "$dir" ]]; then
+    die "$no_editor"
+  fi
+  [[ -d "$dir" && ! -L "$dir" && -O "$dir" && $(stat -c '%a' -- "$dir") == 700 ]] ||
+    die "Not a private runtime directory: $dir"
+
+  key=$(printf '%s' "$host_id/$session_id" | sha256sum) || die "Cannot name the workspace socket."
+  socket="$dir/${key:0:24}.sock"
+  if [[ -L "$socket" || ( -e "$socket" && ! -S "$socket" ) ]]; then
+    die "Not a Unix socket: $socket"
+  fi
+  printf '%s\n' "$socket"
+}
+
+nvim_expr() {
+  LC_ALL=C timeout "$1" nvim --headless -u NONE -i NONE --server "$socket" --remote-expr "$2"
+}
+
+disconnected() {
+  [[ "$1" == E247:*": connection refused."* || "$1" == E247:*": no such file or directory."* ]]
+}
+
+socket_live() {
+  [[ -S "$socket" ]] || return 1
+  local reply
+  reply=$(nvim_expr 5s 1 2>&1) && return 0
+  # An inconclusive probe must not cause us to unlink a live socket.
+  ! disconnected "$reply"
+}
+
+open_editor() {
+  # Hold the lock through startup and exit without wrapping Neovim's terminal job.
+  [[ ! -L "$socket.lock" ]] || die "Not a safe lock path: $socket.lock"
+  exec 9>>"$socket.lock"
+  if ! "@flock@" -n 9 || socket_live; then
+    exec 9>&-
+    exec nvim "$@"
+  fi
+  rm -f -- "$socket"
+  exec nvim --listen "$socket" "$@"
+}
+
+rpc() {
+  local reply block location
+  if ! reply=$(nvim_expr 5s 'getenv("REX_BLOCK")' 2>&1); then
+    disconnected "$reply" && die "$no_editor"
+    die "${reply:-Timed out contacting the main editor.}"
+  fi
+  [[ "$reply" == block:* ]] || die "The main editor did not report a Rex block ID."
+  block="$reply"
+
+  # The full block ID scopes the lookup to the session currently holding that block.
+  location=$(rex_json block inspect -s "$block" "$block" | jq -er '[.block.host_id, .session_id, .block.placement] | @tsv')
+  if [[ "$location" != "$host_id"$'\t'"$session_id"$'\t'placed ]]; then
+    die "The main editor moved out of this workspace. Move it back or quit it and restart with v ."
+  fi
+  nvim_expr 30s "$1"
+}
+
+usage='Usage: rex-nvim open [NVIM_ARGS...] | rex-nvim rpc [--session SESSION_ID] EXPRESSION'
+action=${1:-}
+case "$action" in
+  open|rpc) shift ;;
+  -h|--help) printf '%s\n' "$usage"; exit 0 ;;
+  *) die "$usage" ;;
+esac
+
+requested_session=""
+if [[ "$action" == rpc && "${1:-}" == --session ]]; then
+  [[ $# == 3 && "$2" == session:* ]] || die "$usage"
+  requested_session=$2
+  shift 2
+fi
+[[ "$action" == open || $# == 1 ]] || die "$usage"
+
+location=$(resolve_workspace "$requested_session")
+IFS=$'\t' read -r host_id session_id <<< "$location"
+[[ -n "$host_id" && "$session_id" == session:* ]] || die "Cannot resolve the Rex workspace."
+no_editor="No main Neovim running in $session_id. Start it with v ."
+socket=$(workspace_socket "$action")
+
+if [[ "$action" == open ]]; then
+  open_editor "$@"
+else
+  rpc "$1"
+fi

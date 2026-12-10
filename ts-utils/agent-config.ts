@@ -1,33 +1,10 @@
 export type ModelFamily = "anthropic" | "openai" | "google";
 
-export type AgentModel = {
-  provider: string;
-  model: string;
-  providerModel: string;
-};
-
-export type AgentModels = {
-  luna: AgentModel;
-  terra: AgentModel;
-  astra: AgentModel;
-  sol: AgentModel;
-};
-
-export type AgentModelProfile = AgentModel & {
-  thinkingLevel: "medium" | "high" | "xhigh";
-};
-
-export type AgentModelProfiles = {
-  economical: AgentModelProfile;
-  balanced: AgentModelProfile;
-  strong: AgentModelProfile;
-  xstrong: AgentModelProfile;
-};
-
 export type WebSearchProvider = {
   id: string;
   displayName: string;
-  skill: string;
+  // Skill wrapping the provider's CLI, or null when the agent gets a native search tool instead.
+  skill: string | null;
   searchCommand: string;
   fetchCommand: string;
   focusedFetchCommand: string;
@@ -41,37 +18,33 @@ export type AgentConfig = {
   builtInWebSearch: boolean;
   webSearchName: string;
   webFetchName: string;
+  webSearchProvider: WebSearchProvider;
   sharedAgents: boolean;
   commands: boolean;
   commandsFolder: string;
   binary: string;
   modelFamily: ModelFamily;
-  models?: AgentModels;
-  modelProfiles?: AgentModelProfiles;
 };
 
-const openAiModel = (model: string): AgentModel => ({
-  provider: "openai",
-  model,
-  providerModel: `openai/${model}`,
-});
-
-const models = {
-  luna: openAiModel("gpt-5.6-luna"),
-  terra: openAiModel("gpt-5.6-terra"),
-  astra: openAiModel("gpt-6.2-astra"),
-  sol: openAiModel("gpt-6.2-sol"),
-} satisfies AgentModels;
-
-const modelProfiles = {
-  economical: { ...models.luna, thinkingLevel: "medium" },
-  balanced: { ...models.terra, thinkingLevel: "medium" },
-  strong: { ...models.sol, thinkingLevel: "high" },
-  xstrong: { ...models.astra, thinkingLevel: "medium" },
-} satisfies AgentModelProfiles;
-
 const webSearchSkill = "web-search";
-const webSearchProviders = {
+
+const kagi = {
+  id: "kagi",
+  displayName: "Kagi",
+  skill: webSearchSkill,
+  searchCommand: 'kagi search "<query>"',
+  // Only session-token features: ask-page needs an extra Assistant cookie, and extract needs Extract API access.
+  fetchCommand: "kagi summarize --subscriber --url <url>",
+  focusedFetchCommand:
+    "kagi summarize --subscriber --summary-type keypoints --url <url>",
+  quickAnswerCommand: 'kagi quick "<question>"',
+  prerequisites: [
+    "`kagi` must be installed and available in PATH.",
+    "Credentials come from the environment (`KAGI_SESSION_TOKEN`); check them with `kagi auth status`.",
+  ],
+} as const satisfies WebSearchProvider;
+
+export const webSearchProviders = {
   exa: {
     id: "exa",
     displayName: "Exa",
@@ -85,85 +58,87 @@ const webSearchProviders = {
       "The Exa API key must be configured.",
     ],
   },
-  kagi: {
-    id: "kagi",
-    displayName: "Kagi",
-    skill: webSearchSkill,
-    searchCommand: 'kagi search "<query>"',
-    fetchCommand: 'kagi ask-page <url> "<question>"',
-    focusedFetchCommand:
-      'kagi ask-page <url> "Extract excerpts relevant to: <query>"',
-    quickAnswerCommand: 'kagi quick "<question>"',
-    prerequisites: [
-      "`kagi` must be installed and available in PATH.",
-      "Run `kagi auth` once before first use.",
-    ],
-  },
+  kagi,
+  // CH inference gateway search through pi's chai-web MCP tool; the gateway can't fetch pages, so Kagi still fetches.
+  chai: { ...kagi, id: "chai", displayName: "the web_search tool", skill: null },
 } as const satisfies Record<string, WebSearchProvider>;
-export const activeWebSearchProvider = webSearchProviders.kagi;
-const webSearchSkillExclusion = [activeWebSearchProvider.skill];
 
-export const agents = {
-  claude: {
-    sharedSkills: true,
-    excludeSkills: webSearchSkillExclusion,
-    builtInWebSearch: true,
-    webSearchName: "WebSearch",
-    webFetchName: "WebFetch",
-    sharedAgents: true,
-    commands: true,
-    commandsFolder: "commands",
-    binary: "cl",
-    modelFamily: "anthropic",
-  },
-  codex: {
-    sharedSkills: true,
-    builtInWebSearch: false,
-    webSearchName: activeWebSearchProvider.displayName,
-    webFetchName: activeWebSearchProvider.fetchCommand,
-    sharedAgents: false,
-    commands: true,
-    commandsFolder: "commands",
-    binary: "codex",
-    modelFamily: "openai",
-  },
-  ampcode: {
-    sharedSkills: true,
-    builtInWebSearch: false,
-    webSearchName: activeWebSearchProvider.displayName,
-    webFetchName: activeWebSearchProvider.fetchCommand,
-    sharedAgents: false,
-    commands: true,
-    commandsFolder: "commands",
-    binary: "amp",
-    modelFamily: "openai",
-  },
-  opencode: {
-    sharedSkills: true,
-    excludeSkills: webSearchSkillExclusion,
-    builtInWebSearch: true,
-    webSearchName: "kagi",
-    webFetchName: "webfetch",
-    sharedAgents: false,
-    commands: true,
-    commandsFolder: "command",
-    binary: "oc",
-    modelFamily: "anthropic",
-  },
-  pi: {
-    sharedSkills: true,
-    excludeSkills: ["diff", "pr-diff", "worktrees"],
-    builtInWebSearch: false,
-    webSearchName: activeWebSearchProvider.displayName,
-    webFetchName: activeWebSearchProvider.fetchCommand,
-    sharedAgents: false,
-    commands: false,
-    commandsFolder: "",
-    binary: "pi",
-    modelFamily: "openai",
-    models,
-    modelProfiles,
-  },
-} as const satisfies Record<string, AgentConfig>;
+export type WebSearchProviderId = keyof typeof webSearchProviders;
 
-export type AgentName = keyof typeof agents;
+export const getAgents = (provider: WebSearchProvider) => {
+  // Only pi has the chai-web tool, so other agents that search through a CLI keep Kagi.
+  const cliProvider = provider.skill ? provider : webSearchProviders.kagi;
+
+  return {
+    claude: {
+      sharedSkills: true,
+      excludeSkills: [webSearchSkill],
+      builtInWebSearch: true,
+      webSearchName: "WebSearch",
+      webFetchName: "WebFetch",
+      webSearchProvider: cliProvider,
+      sharedAgents: true,
+      commands: true,
+      commandsFolder: "commands",
+      binary: "cl",
+      modelFamily: "anthropic",
+    },
+    codex: {
+      sharedSkills: true,
+      builtInWebSearch: false,
+      webSearchName: cliProvider.displayName,
+      webFetchName: cliProvider.fetchCommand,
+      webSearchProvider: cliProvider,
+      sharedAgents: false,
+      commands: true,
+      commandsFolder: "commands",
+      binary: "codex",
+      modelFamily: "openai",
+    },
+    ampcode: {
+      sharedSkills: true,
+      builtInWebSearch: false,
+      webSearchName: cliProvider.displayName,
+      webFetchName: cliProvider.fetchCommand,
+      webSearchProvider: cliProvider,
+      sharedAgents: false,
+      commands: true,
+      commandsFolder: "commands",
+      binary: "amp",
+      modelFamily: "openai",
+    },
+    opencode: {
+      sharedSkills: true,
+      excludeSkills: [webSearchSkill],
+      builtInWebSearch: true,
+      webSearchName: "kagi",
+      webFetchName: "webfetch",
+      webSearchProvider: cliProvider,
+      sharedAgents: false,
+      commands: true,
+      commandsFolder: "command",
+      binary: "oc",
+      modelFamily: "anthropic",
+    },
+    pi: {
+      sharedSkills: true,
+      excludeSkills: [
+        "diff",
+        "pr-diff",
+        "worktrees",
+        ...(provider.skill ? [] : [webSearchSkill]),
+      ],
+      builtInWebSearch: false,
+      webSearchName: provider.displayName,
+      webFetchName: provider.fetchCommand,
+      webSearchProvider: provider,
+      sharedAgents: false,
+      commands: false,
+      commandsFolder: "",
+      binary: "pi",
+      modelFamily: "openai",
+    },
+  } as const satisfies Record<string, AgentConfig>;
+};
+
+export type AgentName = keyof ReturnType<typeof getAgents>;

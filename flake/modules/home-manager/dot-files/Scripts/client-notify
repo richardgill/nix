@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Show a macOS notification on every connected Rex Mac app: client-notify '<title>' '<body>' [click-url]
+# Best-effort: with no Mac connected, or an unreachable one, it does nothing and exits 0.
+set -uo pipefail
+
+title=${1:?usage: client-notify <title> <body> [click-url]}
+body=${2:-}
+url=${3:-}
+session=pi-dings
+# --timeout bounds each Rex request, so an offline Mac fails fast
+rex=(rex --autostart=false --timeout 5s)
+
+# Runs on the Mac. Arguments arrive as $1-$3, so message text is never parsed as code.
+# shellcheck disable=SC2016 # expanded by sh on the Mac, not here
+mac_script='exec terminal-notifier -title "$1" -message "$2" -sound Ping ${3:+-open "$3"}'
+
+log() { echo "client-notify: $*" >&2; }
+
+notify_host() {
+  local host=$1 sessions
+  local mac=("${rex[@]}" -S "$host")
+  sessions=$("${mac[@]}" ls --json) || { log "$host unreachable"; return; }
+  if ! jq -e --arg s "$session" 'any(.sessions[]; .label == $s)' <<<"$sessions" >/dev/null; then
+    "${mac[@]}" new "$session" >/dev/null || { log "could not create $session on $host"; return; }
+  fi
+  # The login-shell environment puts nix-darwin's terminal-notifier on PATH
+  "${mac[@]}" run -s "$session" --focus=false -- sh -c "$mac_script" client-notify "$title" "$body" "$url" \
+    >/dev/null || log "notification failed on $host"
+}
+
+# A host's Rex label matches the label of the Mac app connected from it
+hosts=$("${rex[@]}" client ls --json 2>/dev/null | jq -r '
+  [.clients[] | select(.connection_state == "connected" and .info.kind == "app" and .info.platform == "macos")
+    | .info.label] | unique | .[]') || exit 0
+
+for host in $hosts; do
+  notify_host "$host"
+done
+exit 0

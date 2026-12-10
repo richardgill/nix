@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Sourced by the tmux workspace scripts.
+
+source "$(dirname -- "${BASH_SOURCE[0]}")/workspace-backend"
+
+# Creates a detached session for a directory and prints its name. Switches to it unless no_switch is set.
+create_tmux_session() {
+  local path="$1" no_switch="${2:-}" session
+  session=$(workspace_name "$path")
+  # A failure such as a duplicate name must stop here, before callers touch a session they did not create.
+  tmux new-session -d -s "$session" -c "$path" || return
+  # Detached creation must not switch clients; agent background tmux panes can otherwise move the user's visible client.
+  if [[ -z "$no_switch" ]]; then
+    tmux switch-client -t "$session"
+  else
+    "$HOME/Scripts/tmux-session-recency" "$session"
+  fi
+  echo "$session"
+}
+
+# Lays out the workspace windows: nvim, short, long, then two agent windows unless agent is empty.
+# The session's current window becomes nvim. Callers may run this where set -e has no effect,
+# so each step returns on failure.
+setup_tmux_windows() {
+  local session="$1" agent="$2" first_agent_command="${3:-$2}" pane path first_agent second_agent
+  tmux set-environment -t "$session" NVIM_SOCKET "/tmp/nvim-socket-$(uuidgen)" || return
+
+  pane=$(tmux display-message -t "$session" -p "#{pane_id}") || return
+  path=$(tmux display-message -t "$session" -p "#{pane_current_path}") || return
+  tmux rename-window -t "$pane" "nvim" || return
+  tmux send-keys -t "$pane" "v ." Enter || return
+
+  tmux new-window -t "$session" -a -c "$path" -n "short" || return
+  tmux new-window -t "$session" -a -c "$path" -n "long" || return
+  [[ -n "$agent" ]] || return 0
+
+  first_agent=$(tmux new-window -t "$session" -a -c "$path" -n "$agent" -P -F "#{window_id}") || return
+  tmux send-keys -t "$first_agent" "$first_agent_command" Enter || return
+  second_agent=$(tmux new-window -t "$session" -a -c "$path" -n "$agent" -P -F "#{window_id}") || return
+  tmux send-keys -t "$second_agent" "$agent" Enter || return
+  tmux select-window -t "$first_agent"
+}

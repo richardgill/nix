@@ -7,11 +7,11 @@
     settings.OOM = {
       DefaultMemoryPressureLimit = "50%";
       DefaultMemoryPressureDurationSec = "15s";
-      SwapUsedLimit = "70%";
     };
   };
 
-  systemd.slices."user".sliceConfig.ManagedOOMSwap = "kill";
+  # No ManagedOOMSwap: swap kills ignore ManagedOOMPreference on user units and would take out rex.service with every
+  # agent session in it. earlyoom handles swap exhaustion per process instead.
 
   # More aggressively kill processes when getting close to no memory
   services.earlyoom = {
@@ -26,7 +26,8 @@
       # Safe because GUI apps launch in isolated UWSM app scopes/process groups instead of Niri's process group.
       "-g"
       "--avoid"
-      "^(niri|waybar|systemd|systemd-.*|dbus-.*|pipewire|wireplumber|Xwayland|xwayland-satellite|kitty)$"
+      # Remote access (rex, sshd, tailscaled, etserver) stays up so the machine can be reached and repaired.
+      "^(niri|waybar|systemd|systemd-.*|dbus-.*|pipewire|wireplumber|Xwayland|xwayland-satellite|kitty|rex|sshd|sshd-session|tailscaled|etserver)$"
     ];
   };
 

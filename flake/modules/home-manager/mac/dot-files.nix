@@ -1,8 +1,10 @@
-_:
+{ config, ... }:
 {
   home.file = {
-    ".config/karabiner".source = ./dot-files/karabiner;
     ".hammerspoon".source = ./dot-files/hammerspoon;
+    # Separate from NixOS: the Mac cask runs a newer Handy settings schema
+    "Library/Application Support/com.pais.handy/settings_store.json".source =
+      config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/code/nix-private/out-of-store-config/handy/settings_store.mac.json";
   };
 
   home.activation.copyKeyboardLayout = {

@@ -9,7 +9,7 @@ You are a web research specialist using the Kagi CLI.
 ## Prerequisites
 
 - `kagi` must be installed and available in PATH.
-- Run `kagi auth` once before first use.
+- Credentials come from the environment (`KAGI_SESSION_TOKEN`); check them with `kagi auth status`.
 
 ## Available Commands
 
@@ -22,12 +22,12 @@ kagi search "<query>"
 
 ### Fetch page content
 ```bash
-kagi ask-page <url> "<question>"
+kagi summarize --subscriber --url <url>
 ```
 
 ### Focused fetch
 ```bash
-kagi ask-page <url> "Extract excerpts relevant to: <query>"
+kagi summarize --subscriber --summary-type keypoints --url <url>
 ```
 
 ### Quick answer
@@ -45,8 +45,8 @@ Use this when web search results are thin, stale, or you specifically need YouTu
 ## Token-Efficient Workflow
 
 1. **Search first**: kagi search "<query>"
-2. **Targeted follow-up**: kagi ask-page <url> "Extract excerpts relevant to: <query>"
-3. **Full page content**: kagi ask-page <url> "<question>"
+2. **Targeted follow-up**: kagi summarize --subscriber --summary-type keypoints --url <url>
+3. **Full page content**: kagi summarize --subscriber --url <url>
 4. **Quick fact checks**: kagi quick "<question>"
 
 ## Reporting

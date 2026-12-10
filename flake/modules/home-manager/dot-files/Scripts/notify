@@ -1,5 +1,52 @@
 #!/usr/bin/env bash
+# Send Richard an alert through this machine's Pi bridge as a pi-ipc note.
+# The text is posted by the bridge (Telegram or Slack); --note adds context for Pi.
 set -euo pipefail
 
-cd "$HOME/code/nix-private/out-of-store-config/services/ai-cron"
-exec node --experimental-strip-types --disable-warning=ExperimentalWarning src/cli.ts "$@"
+usage="usage: notify '<text>' [--note '<context>']   (text from stdin when omitted)"
+bridge=${NOTIFY_BRIDGE:-pi-telegram}
+note=""
+parts=()
+
+while (($#)); do
+  case "$1" in
+    --note)
+      (($# >= 2)) || { echo "notify: --note requires a value" >&2; exit 2; }
+      note=$2
+      shift 2
+      ;;
+    -h | --help)
+      echo "$usage"
+      exit 0
+      ;;
+    -*)
+      echo "notify: unknown option: $1" >&2
+      echo "$usage" >&2
+      exit 2
+      ;;
+    *)
+      parts+=("$1")
+      shift
+      ;;
+  esac
+done
+
+text="${parts[*]:-}"
+if [[ -z "$text" && ! -t 0 ]]; then
+  text=$(cat)
+fi
+[[ -n "${text//[[:space:]]/}" ]] || { echo "$usage" >&2; exit 2; }
+
+session_file="${XDG_RUNTIME_DIR:?notify requires XDG_RUNTIME_DIR}/$bridge/session-id"
+session_id=$(cat "$session_file" 2>/dev/null) || {
+  echo "notify: $bridge bridge offline (no $session_file)" >&2
+  exit 1
+}
+
+note=${note:-$text}
+# Only the note reaches the model, so the bridge can follow up in the sending session
+if [[ -n "${PI_SESSION_ID:-}" ]]; then
+  note+=$'\n\n'"Sent from Pi session $PI_SESSION_ID; use pi-ipc-send $PI_SESSION_ID to act there."
+fi
+
+exec "$HOME/Scripts/pi-ipc-send" "$session_id" --note --display "$text" "$note" >/dev/null

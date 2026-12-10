@@ -24,6 +24,10 @@ _rebuild action machine='' extra_flags='':
       $sudo_prefix $command {{ action }} {{ extra_flags }} --flake "path:./flake#{{ machine }}"; \
     fi
 
+# Ubuntu only: system settings Home Manager cannot manage (OOM protection, zram swap); uses sudo
+ubuntu-system machine='':
+    scripts/ubuntu-system.sh {{ machine }}
+
 build machine='':
     @just template-bundle
     @just _rebuild build "{{ machine }}"
@@ -172,7 +176,7 @@ template machine='':
 
     # Run the template builder
     cd flake/template-builder
-    nix shell nixpkgs#bun --command bun ./build-templates.bundle.js \
+    nix shell nixpkgs#nodejs_24 --command node ./build-templates.bundle.mjs \
       --data-file "$data_file" \
       --outDir ../../built \
       --external-skill "gh-stack=$gh_stack_skill" \
@@ -185,19 +189,12 @@ template-bundle:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    bun_cmd=(nix shell nixpkgs#bun --command bun)
-
     cd ts-utils
 
-    if [ ! -d node_modules ] || [ bun.lock -nt node_modules ] || [ package.json -nt node_modules ]; then
-      "${bun_cmd[@]}" install --frozen-lockfile
-      touch node_modules
-    fi
-
     # Rebuild the template bundle only when its TypeScript or package inputs change.
-    bundle=../flake/template-builder/build-templates.bundle.js
+    bundle=../flake/template-builder/build-templates.bundle.mjs
     input_hash=$(
-      git ls-files --cached --others --exclude-standard -z -- '*.ts' bun.lock package.json |
+      git ls-files --cached --others --exclude-standard -z -- '*.ts' package.json pnpm-lock.yaml tsconfig.json |
         sort -z |
         while IFS= read -r -d '' input; do
           if [ -e "$input" ]; then
@@ -209,7 +206,8 @@ template-bundle:
     input_hash_file=node_modules/.template-bundle-input-hash
 
     if [ ! -f "$bundle" ] || [ ! -f "$input_hash_file" ] || [ "$(<"$input_hash_file")" != "$input_hash" ]; then
-      mkdir -p "$(dirname "$bundle")"
-      "${bun_cmd[@]}" run prepare-template-bundle.ts --outfile "$bundle"
+      pnpm_cmd=(nix shell nixpkgs#nodejs_24 --command corepack pnpm)
+      CI=true "${pnpm_cmd[@]}" install --frozen-lockfile
+      "${pnpm_cmd[@]}" build
       printf '%s\n' "$input_hash" > "$input_hash_file"
     fi
