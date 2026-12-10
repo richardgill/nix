@@ -13,7 +13,6 @@
 
   config =
     let
-      phase1Systemd = config.boot.initrd.systemd.enable;
       rexStatePath = ".local/state/rex";
       rexStateDir = "${config.users.users.${vars.userName}.home}/${rexStatePath}";
 
@@ -72,6 +71,8 @@
           "/etc/machine-id"
           "/etc/ssh/ssh_host_ed25519_key.pub"
           "/etc/ssh/ssh_host_ed25519_key"
+          "/etc/ssh/ssh_host_mldsa44_ed25519_key.pub"
+          "/etc/ssh/ssh_host_mldsa44_ed25519_key"
           "/etc/ssh/ssh_host_rsa_key.pub"
           "/etc/ssh/ssh_host_rsa_key"
         ];
@@ -206,18 +207,14 @@
       boot.initrd = {
         supportedFilesystems = [ "btrfs" ];
 
-        postResumeCommands = lib.mkIf (!phase1Systemd) (lib.mkAfter wipeScript);
-
-        systemd = lib.mkIf phase1Systemd {
-          services.rollback = {
-            description = "Rollback btrfs root subvolume to pristine state";
-            wantedBy = [ "initrd.target" ];
-            after = [ "systemd-cryptsetup@cryptroot.service" ];
-            before = [ "sysroot.mount" ];
-            unitConfig.DefaultDependencies = "no";
-            serviceConfig.Type = "oneshot";
-            script = wipeScript;
-          };
+        systemd.services.rollback = {
+          description = "Rollback btrfs root subvolume to pristine state";
+          wantedBy = [ "initrd.target" ];
+          after = [ "systemd-cryptsetup@cryptroot.service" ];
+          before = [ "sysroot.mount" ];
+          unitConfig.DefaultDependencies = "no";
+          serviceConfig.Type = "oneshot";
+          script = wipeScript;
         };
       };
     };

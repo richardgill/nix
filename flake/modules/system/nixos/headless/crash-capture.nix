@@ -20,17 +20,15 @@ in
     "kernel.sysrq" = lib.mkDefault 1;
   };
 
-  services.journald = {
-    storage = "persistent";
-    rateLimitBurst = 20000;
-    extraConfig = ''
-      Compress=yes
-      SyncIntervalSec=30s
-      SystemMaxUse=4G
-      SystemKeepFree=2G
-      MaxRetentionSec=1month
-      MaxFileSec=1day
-    '';
+  services.journald.settings.Journal = {
+    Storage = "persistent";
+    RateLimitBurst = 20000;
+    Compress = true;
+    SyncIntervalSec = "30s";
+    SystemMaxUse = "4G";
+    SystemKeepFree = "2G";
+    MaxRetentionSec = "1month";
+    MaxFileSec = "1day";
   };
 
   systemd.coredump.settings.Coredump = coredumpSettings;

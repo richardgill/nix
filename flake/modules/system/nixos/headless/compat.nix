@@ -1,9 +1,4 @@
-{
-  lib,
-  config,
-  pkgs,
-  ...
-}:
+{ pkgs, ... }:
 {
   # Pragmatic compatibility layer for non-Nix binaries
   # https://fzakaria.com/2025/02/26/nix-pragmatism-nix-ld-and-envfs
@@ -25,7 +20,7 @@
   #   "x-systemd.after=modprobe@fuse.service"
   # ];
 
-  boot.initrd.systemd.tmpfiles.settings = lib.mkIf config.boot.initrd.systemd.enable {
+  boot.initrd.systemd.tmpfiles.settings = {
     "50-usr-bin" = {
       "/sysroot/usr/bin" = {
         d = {
