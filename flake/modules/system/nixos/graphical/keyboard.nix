@@ -216,6 +216,10 @@
     description = "Restart xremap after keyboard plug/unplug events";
     serviceConfig = {
       Type = "oneshot";
+      # Let graphical-session.target start xremap normally at login.
+      ExecCondition = "${pkgs.systemd}/bin/systemctl --user is-active --quiet graphical-session.target";
+      # Keep the oneshot activating so concurrent hotplug requests share one restart.
+      ExecStartPre = "${pkgs.coreutils}/bin/sleep 3";
       ExecStart = "${pkgs.systemd}/bin/systemctl --user restart xremap.service";
     };
   };

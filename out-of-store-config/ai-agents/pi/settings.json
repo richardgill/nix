@@ -31,7 +31,7 @@
     "blockImages": false
   },
   "doubleEscapeAction": "tree",
-  "lastChangelogVersion": "1.8.0",
+  "lastChangelogVersion": "1.9.0",
   "editorPaddingX": 1,
   "enableSkillCommands": true,
   "packages": [

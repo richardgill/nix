@@ -39,7 +39,6 @@
         imports = [
           ../../../../modules/home-manager/mac
           ../../../../modules/home-manager/mac/rex-dev-forwards.nix
-          ../../../../modules/home-manager/shared/graphical/optional/gaming-emulators.nix
           ../../../../modules/home-manager/shared/graphical/optional/ntfy.nix
           ../../../../modules/home-manager/nixos/headless/optional/playwright.nix
         ];

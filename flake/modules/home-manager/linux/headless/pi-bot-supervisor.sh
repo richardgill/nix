@@ -3,6 +3,7 @@ umask 077
 unset REX_SERVER REX_BLOCK
 
 owner="$state_dir/owned-tab"
+lock="$XDG_RUNTIME_DIR/$name.lock"
 rex=(rex --autostart=false)
 
 fail() { echo "$name: $*" >&2; exit 1; }
@@ -69,21 +70,26 @@ create_tab() {
   save_owner
 }
 
-block_running() {
+bridge_running() {
   [[ -n "$found_window" && "$block" != "-" ]] || return 1
-  local blocks exists process child
+  local blocks exists process pid locks holds_lock
   blocks=$("${rex[@]}" block ls -s "$session" --json) || return 2
   exists=$(jq -er --arg id "$block" 'any(.blocks[]; .block_id == $id) | tostring' <<< "$blocks") || return 2
   [[ "$exists" == true ]] || return 1
   process=$("${rex[@]}" block call -b "$block" process) || return 2
-  child=$(jq -er '.child != null | tostring' <<< "$process") || return 2
-  [[ "$child" == true ]]
+  pid=$(jq -er 'if .child == null and .last_exit != null then 0 else (.child.pid | numbers) end' <<< "$process") || return 2
+  [[ "$pid" != 0 ]] || return 1
+
+  # Rex can restore the tab as a plain shell. Only the bridge launcher owns this lock.
+  locks=$(lslocks --pid "$pid" --json --notruncate --output PATH) || return 2
+  holds_lock=$(jq -er --arg lock "$lock" 'any(.locks[]; .path == $lock) | tostring' <<< "$locks") || return 2
+  [[ "$holds_lock" == true ]]
 }
 
 reconcile_owner() {
   recover_owner || return 1
   local status=0
-  block_running || status=$?
+  bridge_running || status=$?
   case "$status" in
     0) return 0 ;;
     1) close_owner ;;
@@ -97,7 +103,7 @@ trap 'stop' TERM INT
 reconcile_owner || fail "could not check the owned Rex terminal; retaining it"
 if [[ -z "$found_window" ]]; then
   preflight
-  flock --nonblock --close "$XDG_RUNTIME_DIR/$name.lock" true ||
+  flock --nonblock --close "$lock" true ||
     fail "the bridge lock is held; waiting for the other poller to stop"
   create_tab
 fi
