@@ -54,6 +54,4 @@ in
 
   # Might help according to Arch wiki but depends on which TPM we have (e.g., Microsoft Pluton)
   boot.initrd.availableKernelModules = [ "tpm_crb" ];
-
-  boot.initrd.systemd.enable = !INITIAL_INSTALL;
 }

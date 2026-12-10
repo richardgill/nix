@@ -2,28 +2,17 @@
   description = "nix-config";
 
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
-    nixpkgs-firefox-151-stable.url = "github:nixos/nixpkgs/e820eb4a444b46a19b2e03e8dfd2359439ff30fe";
     nixpkgs-handy.url = "github:NixOS/nixpkgs/2786a2a72088ecf32aea5b3ec52099e6a7cff78f";
-    nixpkgs-terminal-notifier-3.url = "github:nixos/nixpkgs/0239e8531fa85b5e6c75eb4bac462c20a9aae230";
 
     gh-stack = {
       url = "github:github/gh-stack";
       flake = false;
     };
 
-    # Pin until the clipboard clear deadlock fix is merged and released.
-    # https://github.com/abenz1267/elephant/issues/282
-    # https://github.com/abenz1267/elephant/commit/c9cc79b0b149f7f3045d6d2e27db00c52077a631
-    elephant = {
-      url = "github:abenz1267/elephant/c9cc79b0b149f7f3045d6d2e27db00c52077a631";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     walker = {
       url = "github:abenz1267/walker";
-      inputs.elephant.follows = "elephant";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -44,12 +33,12 @@
     };
 
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     nix-darwin = {
-      url = "github:nix-darwin/nix-darwin/nix-darwin-26.05";
+      url = "github:nix-darwin/nix-darwin/nix-darwin-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -99,12 +88,12 @@
     xremap-flake.url = "github:xremap/nix-flake";
 
     stylix = {
-      url = "github:danth/stylix/release-26.05";
+      url = "github:danth/stylix/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     lanzaboote = {
-      url = "github:nix-community/lanzaboote/v0.4.3";
+      url = "github:nix-community/lanzaboote/v1.2.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

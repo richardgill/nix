@@ -3,35 +3,6 @@
 { inputs }:
 final: prev:
 let
-  # Example package pin: Firefox is pinned to a nixpkgs revision with Firefox 151.x
-  # so the package-pinning pattern stays documented in this repo.
-  # usually you leave a link to an issue here: https://link.com/link
-  firefox151Pkgs = import inputs.nixpkgs-firefox-151-stable {
-    system = prev.stdenv.hostPlatform.system;
-    config.allowUnfree = true;
-  };
-
-  terminalNotifier3Pkgs = import inputs.nixpkgs-terminal-notifier-3 {
-    system = prev.stdenv.hostPlatform.system;
-  };
-
-  ghStackVersion = "0.1.0";
-  ghStackRelease = {
-    aarch64-darwin = {
-      asset = "darwin-arm64";
-      hash = "sha256-XKmCQaJl1t4BgJXNrl88QNpcp4JFDuwOqRqo4+sYMQM=";
-    };
-    aarch64-linux = {
-      asset = "linux-arm64";
-      hash = "sha256-p5ZJ4SGEW3QEEJ3iHWVgHAnIxtAh2Tc4o0KNI5hqiEE=";
-    };
-    x86_64-linux = {
-      asset = "linux-amd64";
-      hash = "sha256-NYVS3X3OCkbOFT/hlicM7EgrhPCAlHiQqtQGGo1EvAs=";
-    };
-  };
-  ghStackAsset = ghStackRelease.${prev.stdenv.hostPlatform.system};
-
   # Nixpkgs Azahar currently fails to build on Darwin in both 25.11 and unstable.
   # Remove this pin when the Nixpkgs package builds on Darwin again.
   # Upstream: https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/az/azahar/package.nix
@@ -128,40 +99,12 @@ let
   '';
 in
 {
-  firefox = firefox151Pkgs.firefox;
   azahar = if prev.stdenv.isDarwin then azaharMacos else prev.azahar;
 
   # Match the Handy 0.10.0 trial build to avoid downgrading existing settings and models.
   # Remove the pin and use unstablePkgs.handy once shared unstable has 0.10.0 or newer.
   # Upstream: https://github.com/cjpais/Handy/releases/tag/v0.10.0
   handy = inputs.nixpkgs-handy.legacyPackages.${prev.stdenv.hostPlatform.system}.handy;
-
-  # terminal-notifier 2.0.0 hangs on current macOS without showing anything; 3.1.0 works.
-  # Remove this pin once the main nixpkgs inputs package 3.1.0 or newer.
-  # Upstream: https://github.com/julienXX/terminal-notifier/releases, https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/te/terminal-notifier/package.nix
-  terminal-notifier = terminalNotifier3Pkgs.terminal-notifier;
-
-  # gh-stack 0.1.0 requires Go 1.26, which is not yet available in this Nixpkgs revision.
-  # Remove this release-binary pin when Nixpkgs packages version 0.1.0 or newer.
-  # Upstream: https://github.com/github/gh-stack, https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/gh/gh-stack/package.nix
-  gh-stack = prev.stdenvNoCC.mkDerivation {
-    pname = "gh-stack";
-    version = ghStackVersion;
-    src = prev.fetchurl {
-      url = "https://github.com/github/gh-stack/releases/download/v${ghStackVersion}/${ghStackAsset.asset}";
-      inherit (ghStackAsset) hash;
-    };
-    dontUnpack = true;
-    installPhase = ''
-      install -Dm755 $src $out/bin/gh-stack
-    '';
-    meta = {
-      description = "GitHub CLI extension to use stacked PRs";
-      homepage = "https://github.github.com/gh-stack/";
-      license = prev.lib.licenses.mit;
-      mainProgram = "gh-stack";
-    };
-  };
 
   # Niri 26.04 leaks memory while monitors are powered off.
   # Remove this patch once the fix is merged, released, and available in Nixpkgs.
@@ -171,18 +114,6 @@ in
       (prev.fetchpatch {
         url = "https://github.com/niri-wm/niri/commit/164c9575cdb37ee8e57951eea7dac3ce957579c2.patch";
         hash = "sha256-at6S/DeGwdhsJ+zicSFezE71/KbiNo8FMTsZ6hVYN9c=";
-      })
-    ];
-  });
-
-  # tmux 3.6a can crash when a deferred control notification outlives its session.
-  # Remove this patch when Nixpkgs includes the fix (present in tmux 3.8-rc3, not 3.7c).
-  # Upstream PR: https://github.com/tmux/tmux/pull/5244
-  tmux = prev.tmux.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [
-      (prev.fetchpatch {
-        url = "https://github.com/tmux/tmux/commit/035447b08f3b2db1d370422a9d8a3b53c88a2cc8.patch";
-        hash = "sha256-9b6vCgTJZjgp4nf7tLHLhM1kCvlJBZ0HH0yUNHXJh4A=";
       })
     ];
   });

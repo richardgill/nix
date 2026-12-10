@@ -47,7 +47,8 @@
       "egress",
       "embed",
       "serverless",
-      "cip"
+      "cip",
+      "json"
     ],
     "debug_mode": false,
     "experimental_enabled": false,
@@ -189,7 +190,7 @@
     "reliable_paste": false,
     "selected_channel": null,
     "selected_language": "auto",
-    "selected_microphone": "Blue Snowball",
+    "selected_microphone": null,
     "selected_model": "handy-computer/parakeet-tdt_ctc-110m-gguf/parakeet-tdt_ctc-110m-Q8_0.gguf",
     "selected_output_device": null,
     "settings_schema_version": 3,

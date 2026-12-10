@@ -38,7 +38,6 @@
       ../../../../modules/home-manager/shared/headless/optional/beeper.nix
       ../../../../modules/home-manager/shared/graphical/optional/gaming-emulators.nix
       ../../../../modules/home-manager/shared/graphical/optional/ntfy.nix
-      ../../../../modules/home-manager/nixos/graphical/optional/react-native-debugger.nix
       ../../../../modules/home-manager/nixos/headless/optional/playwright.nix
       ../../../../modules/home-manager/linux/headless/optional/agent-browser.nix
       ../../../../modules/home-manager/linux/headless/optional/pi-telegram.nix
