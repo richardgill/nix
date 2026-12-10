@@ -15,6 +15,9 @@
     let
       rexStatePath = ".local/state/rex";
       rexStateDir = "${config.users.users.${vars.userName}.home}/${rexStatePath}";
+      measuredBoot =
+        (config.boot.lanzaboote.enable or false) && config.boot.lanzaboote.measuredBoot.enable;
+      pcrlockDirectory = config.boot.lanzaboote.measuredBoot.pcrlockDirectory;
 
       wipeScript = ''
         mkdir /btrfs_tmp
@@ -66,7 +69,8 @@
           "/var/lib/sbctl"
           "/var/cache/libvirt"
           "/etc/NetworkManager/system-connections"
-        ];
+        ]
+        ++ lib.optional measuredBoot pcrlockDirectory;
         files = [
           "/etc/machine-id"
           "/etc/ssh/ssh_host_ed25519_key.pub"
@@ -196,10 +200,27 @@
         ];
       };
 
-      # Prevent file persistence services from restarting during switch.
-      # Without this, running processes (like Claude Code) can write to the
-      # file location between unmount and remount, causing "file already exists" errors.
-      systemd.services."persist-persistent-home-${vars.userName}-.claude.json".restartIfChanged = false;
+      systemd.services = lib.mkMerge [
+        {
+          # Prevent file persistence services from restarting during switch.
+          # Without this, running processes (like Claude Code) can write to the
+          # file location between unmount and remount, causing "file already exists" errors.
+          "persist-persistent-home-${vars.userName}-.claude.json".restartIfChanged = false;
+        }
+        # Write boot measurements only after the persistent directory is mounted.
+        (lib.mkIf measuredBoot (
+          lib.genAttrs
+            [
+              "systemd-pcrlock-firmware-code"
+              "systemd-pcrlock-firmware-config"
+              "systemd-pcrlock-secureboot-policy"
+              "systemd-pcrlock-secureboot-authority"
+            ]
+            (_: {
+              unitConfig.RequiresMountsFor = pcrlockDirectory;
+            })
+        ))
+      ];
 
       fileSystems."/persistent".neededForBoot = true;
       fileSystems."/nix".neededForBoot = true;

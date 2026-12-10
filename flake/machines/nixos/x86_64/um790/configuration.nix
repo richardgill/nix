@@ -56,6 +56,24 @@
   # Faster boot loader
   boot.loader.timeout = lib.mkForce 3;
 
+  boot.lanzaboote = {
+    # systemd 262.2 allows eight alternatives per PCR. During a bootloader update,
+    # PCR 4 needs four NixOS generations × two bootloader versions (old and new).
+    # Revisit once they expand systemd's merged expansion beyond eight alternatives:
+    # https://github.com/systemd/systemd/issues/41526 → https://github.com/systemd/systemd/pull/43982
+    # Lanzaboote must also lift the four-generation assertion introduced in:
+    # https://github.com/nix-community/lanzaboote/pull/637
+    configurationLimit = 4;
+    measuredBoot = {
+      enable = true;
+      pcrs = [
+        0
+        4
+        7
+      ];
+    };
+  };
+
   boot.extraModprobeConfig = "options kvm_amd nested=1";
 
   # specific UM790 fix to prevent reboots when running idle

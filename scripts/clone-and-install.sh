@@ -145,7 +145,7 @@ echo ""
 echo "If you're using Secure Boot"
 echo "1. Reboot into the new system"
 echo "2. Run 'just switch' to enable Lanzaboote (requires a working boot to install)"
-echo "3. Follow the instructions in flake/modules/system/nixos/headless/optional/secure-boot.nix to complete setup"
+echo "3. Continue with the Secure Boot setup in README.md"
 echo ""
 read -p "Reboot now? (y/N): " -n 1 -r
 echo

@@ -210,7 +210,9 @@ Configuration: [remote-unlock.nix](flake/modules/system/nixos/headless/remote-un
 
 ## LUKS auto unlock with Secure Boot + TPM2
 
-Import [flake/modules/system/nixos/headless/optional/secure-boot.nix](flake/modules/system/nixos/headless/optional/secure-boot.nix) in your machine's `configuration.nix`, then follow the setup instructions in that file.
+Enable Secure Boot with [`secure-boot.nix`](flake/modules/system/nixos/headless/optional/secure-boot.nix) and follow the [Lanzaboote setup guide](https://github.com/nix-community/lanzaboote/blob/v1.2.0/docs/getting-started/enable-secure-boot.md).
+
+On `um790`, TPM unlock is enrolled manually. Follow the [TPM unlock runbook](docs/tpm-unlock.md) and keep a working LUKS passphrase.
 
 ## Impermanence
 
